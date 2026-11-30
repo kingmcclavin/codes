@@ -30,7 +30,8 @@ const TOOL_ICONS = { pen: 'pen', highlighter: 'highlighter', eraser: 'eraser', s
 // Clipboard shared across notebooks (and kept for this browser session).
 let clipboard = null;
 
-const ART_TOOLS = ['pen', 'highlighter', 'eraser', 'shapes', 'lasso', 'text'];
+const ART_TOOLS = ['pen', 'highlighter', 'eraser', 'shapes', 'text'];
+const SMALL_ART = ['lasso']; // drawn, but icon-sized like the calculator
 
 /** The pen bar's drawings of the real tools (24×80, tip at the top), shaded to look round. */
 let artId = 0;
@@ -55,9 +56,9 @@ function toolArt(tool, kind, ink) {
     let ticks = ''; for (let y = 53; y < 82; y += 3) ticks += `<path d="M20 ${y} h${(y - 53) % 9 ? -2.5 : -4.5}" stroke="#000" stroke-opacity="0.35" stroke-width="0.6"/>`;
     return svg(`<path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z ${holes}" fill-rule="evenodd" fill="#fff" fill-opacity="0.55"/><path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z ${holes}" fill-rule="evenodd" fill="${ink}" fill-opacity="0.42" stroke="${ink}" stroke-opacity="0.75" stroke-width="0.7"/><path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z" fill="${sh}"/>${ticks}`);
   }
-  if (tool === 'lasso') { // scissors: snip out the part you want
-    const ring = (cx) => `<ellipse cx="${cx}" cy="39" rx="4.2" ry="6.4" fill="none" stroke="#2f6f62" stroke-width="2.8"/>`;
-    return svg(`<path d="M13 27 L15.3 33" stroke="#2f6f62" stroke-width="3.4" stroke-linecap="round"/><path d="M11 27 L8.7 33" stroke="#2f6f62" stroke-width="3.4" stroke-linecap="round"/>${ring(8.2)}${ring(15.8)}${cone('M8.4 2.6 Q9.2 1.6 10 2.6 L14.6 27.5 L12.6 28.6 Z', '#cdd2d9')}${cone('M15.6 2.6 Q14.8 1.6 14 2.6 L9.4 27.5 L11.4 28.6 Z', '#bcc1c9')}<circle cx="12" cy="17.6" r="1.7" fill="#6f757e"/><circle cx="12" cy="17.6" r="0.6" fill="#d9dde2"/>`);
+  if (tool === 'lasso') { // a rope lasso like the usual lasso icon: a wide loop and a curled tail, icon-sized
+    const rope = (d, w) => `<path d="${d}" fill="none" stroke="#a87b45" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#e2bf86" stroke-width="${w * 0.45}" stroke-dasharray="1.3 1.5" stroke-linecap="round"/>`;
+    return `<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">${rope('M9.5 18.5 C2 15 3.5 3.5 16 3.5 C27 3.5 29 13 22 17 C18.5 19 13.5 19.5 10.5 18.5', 2.3)}${rope('M9.6 19.6 C7.6 22.5 11.8 24 9.4 27.2', 2.3)}<rect x="7.4" y="16.6" width="4.6" height="3.8" rx="1.3" transform="rotate(-25 9.7 18.5)" fill="#8d6537"/></svg>`;
   }
   if (tool === 'text') { // a wooden letterpress block
     let grain = ''; for (const x of [8, 11.5, 15.5]) grain += `<path d="M${x} 30 q1 14 -0.5 26 t0.5 26" stroke="#8a6436" stroke-opacity="0.35" stroke-width="0.6" fill="none"/>`;
@@ -66,10 +67,10 @@ function toolArt(tool, kind, ink) {
   if (tool === 'image') { // an instant photo on top of another
     return svg(`<g transform="rotate(9 12 34)"><rect x="3" y="14" width="18" height="40" rx="1" fill="#e4e0d8"/><rect x="5" y="16" width="14" height="14" fill="#8aa0b8"/></g>${up(`<rect x="2.5" y="2" width="19" height="27" rx="1" fill="#fbfaf6"/><rect x="2.5" y="2" width="19" height="27" rx="1" fill="${sh}"/><rect x="4.5" y="4" width="15" height="15" fill="#9cc4e4"/><circle cx="15.5" cy="8" r="2" fill="#ffd66b"/><path d="M4.5 19 L9.5 11.5 L13 16 L15 13.5 L19.5 19 Z" fill="#4f7a5a"/>`)}`);
   }
-  if (tool === 'calc') { // a pocket calculator, the same graphite as the floating one
+  if (tool === 'calc') { // a small pocket calculator, icon-sized (not one of the tall tools)
     let keys = '';
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) keys += `<rect x="${6 + c * 4.4}" y="${20.5 + r * 5.6}" width="3.4" height="3.8" rx="0.8" fill="${r === 0 && c === 2 ? '#cfd5c4' : r === 0 ? '#5c3a33' : '#4a4e56'}"/>`;
-    return svg(`${tube(3, 2, 18, '#33363c', 3)}<rect x="3" y="2" width="18" height="80" rx="3" fill="none" stroke="#5a5f68" stroke-width="0.8"/><rect x="5" y="5" width="14" height="11" rx="1.2" fill="#cfd5c4"/>${up('<text x="18" y="13.6" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="5.6" fill="#1e2619">3.14</text>')}${keys}`);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) keys += `<rect x="${5.6 + c * 4.6}" y="${12.6 + r * 3.7}" width="3.6" height="2.7" rx="0.6" fill="${c === 3 ? (r === 3 ? '#cfd5c4' : '#6a6f78') : '#4a4e56'}"/>`;
+    return `<svg viewBox="0 0 28 30" width="28" height="30" aria-hidden="true">${defs}<rect x="3" y="1" width="22" height="28" rx="3.5" fill="#33363c" stroke="#5a5f68" stroke-width="0.8"/><rect x="3" y="1" width="22" height="28" rx="3.5" fill="${sh}"/><rect x="5.6" y="3.6" width="16.8" height="6.6" rx="1.2" fill="#cfd5c4"/><text x="21.4" y="8.9" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="5.2" fill="#1e2619">3.14</text>${keys}</svg>`;
   }
   switch (kind) {
     case 'fountain':
@@ -208,8 +209,8 @@ export class Editor {
     for (const t of TOOLS) {
       // Pen, highlighter and eraser are drawn as the real thing, in their colors.
       const art = ART_TOOLS.includes(t.id);
-      const b = h('button', { class: `tool-btn ${art ? 'art' : ''}`, title: `${t.name} (${t.key})`, 'aria-label': t.name, 'aria-pressed': 'false' },
-        art ? h('span', { class: 'tool-art' }) : icon(TOOL_ICONS[t.id]), h('span', { class: 'tool-color' }));
+      const b = h('button', { class: `tool-btn ${art ? 'art' : SMALL_ART.includes(t.id) ? 'small-art' : ''}`, title: `${t.name} (${t.key})`, 'aria-label': t.name, 'aria-pressed': 'false' },
+        art ? h('span', { class: 'tool-art' }) : SMALL_ART.includes(t.id) ? h('span', { class: 'calc-art', html: toolArt(t.id) }) : icon(TOOL_ICONS[t.id]), h('span', { class: 'tool-color' }));
       b.addEventListener('click', () => this.selectTool(t.id));
       this.toolButtons[t.id] = b;
       if (t.id === 'shapes') tools.append(h('span', { class: 'tool-sep' }));
@@ -220,8 +221,7 @@ export class Editor {
       { label: 'Insert Image…', icon: 'image', action: () => this.insertImage() },
       { label: 'Handwriting from Photo…', icon: 'photoInk', action: () => handwritingFromPhoto(this) },
     ]));
-    this.calcBtn = artButton('calc', 'Calculator (K)', () => this.toggleCalculator());
-    this.calcBtn.classList.add('calc-toggle');
+    this.calcBtn = h('button', { class: 'tool-btn calc-toggle', title: 'Calculator (K)', 'aria-label': 'Calculator (K)', onclick: () => this.toggleCalculator() }, h('span', { class: 'calc-art', html: toolArt('calc') }));
     this.calcBtn.dataset.tour = 'calc';
     tools.append(h('span', { class: 'tool-sep' }), imgBtn, this.calcBtn);
 

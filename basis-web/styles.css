@@ -427,7 +427,8 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 .calc-toggle:not(.art).on { background: var(--lcd) !important; color: var(--lcd-fg) !important; }
 /* Words and pictures in the art stay the right way up when the bar flips it. */
 .editor[data-dock="top"] .tool-art .upright { transform: scaleY(-1); transform-box: fill-box; transform-origin: center; }
-.tool-btn.art:not([aria-pressed]):not(.on):hover .tool-art { filter: brightness(1.06); }
+.calc-art { display: block; line-height: 0; }
+.tool-btn.small-art.on { background: color-mix(in srgb, var(--tool-fg) 14%, transparent); }
 
 /* Tool options: a strip beside the pen bar. */
 .options-bar {
