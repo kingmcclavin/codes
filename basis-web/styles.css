@@ -385,13 +385,14 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 .doc-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .doc-title { border: 0; background: transparent; font-weight: 700; font-size: 15px; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; text-align: left; }
 .doc-page { font-size: 11px; color: var(--muted); }
-.tabstrip { position: absolute; left: 10px; top: 64px; display: flex; gap: 4px; max-width: 40vw; overflow-x: auto; scrollbar-width: none; }
-.tabstrip[hidden] { display: none; }
-.tab { display: flex; align-items: center; max-width: 180px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line); border-radius: 8px; }
-.tab.on { border-color: var(--fg); }
-.tab-title { border: 0; background: transparent; padding: 5px 4px 5px 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
-.tab.on .tab-title { color: var(--fg); font-weight: 600; }
-.tab-close { border: 0; background: transparent; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.tabs-btn { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; flex: none; }
+.tabs-btn[hidden] { display: none; }
+.open-list { display: flex; flex-direction: column; min-width: 240px; max-width: 320px; }
+.open-row { display: flex; align-items: center; gap: 4px; border-radius: 8px; padding-left: 8px; }
+.open-row.on { background: var(--surface-3); }
+.open-row .doc-swatch { margin: 0 4px 0 0; height: 22px; }
+.open-title { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; padding: 10px 4px; font: 500 15px var(--font-ui); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.open-row.on .open-title { font-weight: 700; }
 
 /* The pen bar: real pens hanging from the top edge (or standing on the bottom one). */
 .pen-bar {
@@ -432,6 +433,8 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 .editor[data-dock="top"] .options-bar { top: 94px; }
 .editor[data-dock="bottom"] .options-bar { bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
 .options-bar::-webkit-scrollbar { display: none; }
+.editor:not(.opts-open):not(.opts-forced) .options-bar { display: none; }
+.options-bar .opt-hint { display: none; }
 .options-bar > * { flex: none; }
 .opt-sep { width: 1px; height: 24px; background: var(--tool-line); }
 .opt-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; font-size: 14px; font-weight: 550; }
@@ -450,7 +453,6 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 @media (max-width: 1060px) {
   .editor[data-dock="top"] .pen-bar { top: 62px; }
   .editor[data-dock="top"] .options-bar { top: 146px; }
-  .tabstrip { display: none; }
 }
 
 /* Pencil presses mustn't start Safari's text selection, magnifier or callout on the page. */

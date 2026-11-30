@@ -510,6 +510,7 @@ export class CanvasView {
     if (e.pointerType === 'touch' && this.isPalm(e)) { this.palms.add(e.pointerId); this.lastPalmAt = performance.now(); logInput(e, 'palm'); return; }
     logInput(e);
     if (e.pointerType === 'pen') { this.dropStalePen(e.pointerId); this.rejectPalms(); }
+    if (e.pointerType !== 'touch') this.editor.canvasPressed?.();
     try { this.overlay.setPointerCapture?.(e.pointerId); } catch { /* pointer already gone */ }
     const s = this.local(e);
     this.pointers.set(e.pointerId, { type: e.pointerType, start: s, last: s, t0: performance.now() });

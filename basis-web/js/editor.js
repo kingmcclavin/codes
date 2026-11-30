@@ -63,7 +63,7 @@ export class Editor {
     this.buildChrome();
     this.canvas = new CanvasView(this, this.canvasHost);
     this.insetObserver = new ResizeObserver(() => this.updateInsets());
-    for (const el of [this.root, this.penBar, this.optionsBar]) this.insetObserver.observe(el);
+    for (const el of [this.root, this.penBar]) this.insetObserver.observe(el);
     this.guardTouches();
     this.renderOptions();
     this.refreshUndo();
@@ -90,7 +90,7 @@ export class Editor {
   guardTouches() {
     const root = this.root;
     const CONTROL = 'button, input, select, textarea, a, label, [contenteditable], [role="slider"]';
-    const SCROLLS = '.tabstrip, .options-bar, .tool-group, .pen-bar';
+    const SCROLLS = '.options-bar, .tool-group, .pen-bar';
     let held = null;
     root.addEventListener('touchstart', (e) => {
       if (e.target === this.canvas.overlay || e.target.closest?.('.float-calc')) return; // they handle their own
@@ -163,6 +163,8 @@ export class Editor {
     this.titleBtn = h('button', { class: 'doc-title', title: 'Rename', onclick: () => this.rename() }, this.doc.title || 'Untitled');
     this.titleSwatch = h('span', { class: 'doc-swatch', 'aria-hidden': 'true' });
     this.pageMini = h('span', { class: 'doc-page mono' });
+    // Other open notebooks: a small switcher beside the title.
+    this.tabsBtn = h('button', { class: 'tabs-btn', 'aria-label': 'Open notebooks', title: 'Open notebooks', onclick: () => this.showOpenNotebooks() });
     this.toolButtons = {};
     const tools = h('div', { class: 'tool-group', role: 'toolbar', 'aria-label': 'Tools', 'data-tour': 'tools' });
     for (const t of TOOLS) {
@@ -191,7 +193,6 @@ export class Editor {
     const moreBtn = iconButton('more', 'More', () => this.showMoreMenu(moreBtn));
     moreBtn.dataset.tour = 'more';
 
-    this.tabstrip = h('div', { class: 'tabstrip', role: 'tablist', 'aria-label': 'Open notebooks' });
     this.optionsBar = h('div', { class: 'options-bar' });
     this.canvasHost = h('div', { class: 'canvas-host' });
     this.zoomLabel = h('button', { class: 'zoom-label', title: 'Zoom options' }, '100%');
@@ -218,13 +219,17 @@ export class Editor {
 
     this.chrome = h('div', { class: 'ed-chrome' },
       h('div', { class: 'ed-chip ed-title' }, back, this.titleSwatch,
-        h('div', { class: 'doc-name' }, this.titleBtn, this.pageMini)),
+        h('div', { class: 'doc-name' }, this.titleBtn, this.pageMini), this.tabsBtn),
       h('div', { class: 'ed-chip ed-actions' }, this.undoBtn, this.redoBtn, pagesBtn, settingsBtn, moreBtn),
-      this.tabstrip, this.penBar, this.optionsBar, zoom, pageInd);
+      this.penBar, this.optionsBar, zoom, pageInd);
     this.root.append(this.canvasHost, this.chrome);
     this.renderTabs();
     this.renderToolbarState();
     if (storage.get('basis.floatingCalc', false)) setTimeout(() => this.toggleCalculator(true), 0);
+    if (!storage.get('basis.optsHintSeen', false)) {
+      storage.set('basis.optsHintSeen', true);
+      setTimeout(() => toast('Tap the pen you’re using again for colors and sizes.'), 1500);
+    }
   }
 
   /** Docks the pen bar at the top or bottom of the screen (remembered). */
@@ -268,7 +273,7 @@ export class Editor {
     const top = this.root.getBoundingClientRect().top;
     let bottom = 0;
     const els = [this.chrome.querySelector('.ed-title'), this.chrome.querySelector('.ed-actions')];
-    if (this.barDock === 'top') els.push(this.penBar, this.optionsBar);
+    if (this.barDock === 'top') els.push(this.penBar);
     for (const el of els) if (el && !el.hidden && el.offsetParent) bottom = Math.max(bottom, el.getBoundingClientRect().bottom - top);
     const inset = Math.round(bottom + 8);
     if (inset === this.canvas.topInset) return;
@@ -280,16 +285,24 @@ export class Editor {
   }
 
   renderTabs() {
-    const ids = this.tabs?.list() || [];
-    this.tabstrip.hidden = ids.length < 2;
-    this.tabstrip.replaceChildren(...ids.map((id) => {
-      const active = id === this.doc.id;
-      const title = id === this.doc.id ? this.doc.title : store.summary(id)?.title || 'Untitled';
-      const tab = h('div', { class: `tab ${active ? 'on' : ''}`, role: 'tab', 'aria-selected': String(active) },
-        h('button', { class: 'tab-title', onclick: () => !active && this.tabs.activate(id) }, title || 'Untitled'),
-        h('button', { class: 'tab-close', 'aria-label': `Close ${title}`, onclick: () => this.tabs.close(id) }, icon('close', 12)));
-      return tab;
-    }));
+    const n = this.tabs?.list().length || 0;
+    this.tabsBtn.hidden = n < 2;
+    this.tabsBtn.replaceChildren(icon('chevronDown', 14), h('span', { class: 'mono' }, String(n)));
+  }
+
+  showOpenNotebooks() {
+    popover(this.tabsBtn, (pop, close) => {
+      const ids = this.tabs?.list() || [];
+      pop.append(h('div', { class: 'open-list' }, h('div', { class: 'menu-header' }, 'Open notebooks'), ...ids.map((id) => {
+        const active = id === this.doc.id;
+        const s = store.summary(id);
+        const title = active ? this.doc.title : s?.title || 'Untitled';
+        return h('div', { class: `open-row ${active ? 'on' : ''}` },
+          h('span', { class: 'doc-swatch', style: { background: (active ? this.doc.color : s?.color) || 'var(--accent)' } }),
+          h('button', { class: 'open-title', onclick: () => { close(); if (!active) this.tabs.activate(id); } }, title || 'Untitled'),
+          h('button', { class: 'icon-btn small', 'aria-label': `Close ${title}`, onclick: () => { close(); this.tabs.close(id); } }, icon('close', 14)));
+      })));
+    });
   }
 
   renderToolbarState() {
@@ -357,10 +370,8 @@ export class Editor {
 
   selectTool(id) {
     if (this.canvas.textEdit && id !== 'text') this.canvas.endTextEdit();
-    if (id === this.settings.tool) {
-      if (id === 'pen' || id === 'highlighter') this.showPenSettings(this.toolButtons[id]);
-      return;
-    }
+    // Tapping the tool you're using shows or hides its options (colors, sizes…).
+    if (id === this.settings.tool) { this.setOptionsOpen(!this.optionsOpen); return; }
     this.previousTool = this.settings.tool;
     if (id !== 'lasso') this.canvas.clearSelection();
     this.settings.tool = id;
@@ -402,6 +413,13 @@ export class Editor {
   }
 
   renderOptions() {
+    this.renderOptionsBar();
+    const st = this.settings;
+    const forced = (st.tool === 'lasso' && this.canvas?.selectedElements().length > 0) || (st.tool === 'text' && !!this.canvas?.textEdit);
+    this.root.classList.toggle('opts-forced', !!forced);
+  }
+
+  renderOptionsBar() {
     const st = this.settings;
     const bar = this.optionsBar;
     const sep = () => h('span', { class: 'opt-sep' });
@@ -557,6 +575,16 @@ export class Editor {
   selectionChanged() {
     if (this.settings.tool === 'lasso') this.renderOptions();
   }
+
+  /** The options strip is shown on demand (tap the active tool), and always while something is selected. */
+  setOptionsOpen(open) {
+    this.optionsOpen = open;
+    this.root.classList.toggle('opts-open', open);
+    if (open && !storage.get('basis.optsHintSeen', false)) storage.set('basis.optsHintSeen', true);
+  }
+
+  /** Writing on the page tucks the options away. */
+  canvasPressed() { if (this.optionsOpen) this.setOptionsOpen(false); }
 
   textEditingChanged() {
     if (this.settings.tool === 'text') this.renderOptions();
