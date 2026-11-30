@@ -30,7 +30,7 @@ const TOOL_ICONS = { pen: 'pen', highlighter: 'highlighter', eraser: 'eraser', s
 // Clipboard shared across notebooks (and kept for this browser session).
 let clipboard = null;
 
-const ART_TOOLS = ['pen', 'highlighter', 'eraser'];
+const ART_TOOLS = ['pen', 'highlighter', 'eraser', 'shapes', 'lasso', 'text'];
 
 /** The pen bar's drawings of the real tools (24×80, tip at the top), shaded to look round. */
 let artId = 0;
@@ -47,6 +47,29 @@ function toolArt(tool, kind, ink) {
   }
   if (tool === 'eraser') {
     return svg(`${tube(5, 27, 14, '#41506d')}<rect x="5" y="27" width="14" height="3" fill="#000" opacity="0.18"/>${cone('M5 27 V10 Q5 6 9 6 H15 Q19 6 19 10 V27 Z', '#f2b3c0')}<path d="M5.6 11 Q12 6.5 18.4 9.4" stroke="#fff" stroke-opacity="0.55" stroke-width="1.2" fill="none"/>`);
+  }
+  // Things that must read the right way up wrap in .upright (the bar flips the art when docked at the top).
+  const up = (body) => `<g class="upright">${body}</g>`;
+  if (tool === 'shapes') { // a see-through shape stencil in the shape color
+    const holes = 'M12 6.5 a4.5 4.5 0 1 0 0.01 0 Z M12 17 L16.8 25.5 H7.2 Z M8 30 H16 V38 H8 Z M9.5 42 H14.5 L16 46 L12 49 L8 46 Z';
+    let ticks = ''; for (let y = 53; y < 82; y += 3) ticks += `<path d="M20 ${y} h${(y - 53) % 9 ? -2.5 : -4.5}" stroke="#000" stroke-opacity="0.35" stroke-width="0.6"/>`;
+    return svg(`<path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z ${holes}" fill-rule="evenodd" fill="#fff" fill-opacity="0.55"/><path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z ${holes}" fill-rule="evenodd" fill="${ink}" fill-opacity="0.42" stroke="${ink}" stroke-opacity="0.75" stroke-width="0.7"/><path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z" fill="${sh}"/>${ticks}`);
+  }
+  if (tool === 'lasso') { // scissors: snip out the part you want
+    const ring = (cx) => `<ellipse cx="${cx}" cy="39" rx="4.2" ry="6.4" fill="none" stroke="#2f6f62" stroke-width="2.8"/>`;
+    return svg(`<path d="M13 27 L15.3 33" stroke="#2f6f62" stroke-width="3.4" stroke-linecap="round"/><path d="M11 27 L8.7 33" stroke="#2f6f62" stroke-width="3.4" stroke-linecap="round"/>${ring(8.2)}${ring(15.8)}${cone('M8.4 2.6 Q9.2 1.6 10 2.6 L14.6 27.5 L12.6 28.6 Z', '#cdd2d9')}${cone('M15.6 2.6 Q14.8 1.6 14 2.6 L9.4 27.5 L11.4 28.6 Z', '#bcc1c9')}<circle cx="12" cy="17.6" r="1.7" fill="#6f757e"/><circle cx="12" cy="17.6" r="0.6" fill="#d9dde2"/>`);
+  }
+  if (tool === 'text') { // a wooden letterpress block
+    let grain = ''; for (const x of [8, 11.5, 15.5]) grain += `<path d="M${x} 30 q1 14 -0.5 26 t0.5 26" stroke="#8a6436" stroke-opacity="0.35" stroke-width="0.6" fill="none"/>`;
+    return svg(`${tube(4, 2, 16, '#d8b47f', 2)}${grain}<rect x="5.5" y="4" width="13" height="22" rx="1" fill="#e6c897"/>${up('<path fill-rule="evenodd" fill="#2b2e33" d="M7.4 23.5 L11 6.5 H13 L16.6 23.5 H14.2 L13.4 19.6 H10.6 L9.8 23.5 Z M11 17.4 H13 L12 11.8 Z"/>')}<rect x="4" y="28" width="16" height="1" fill="#000" opacity="0.12"/>`);
+  }
+  if (tool === 'image') { // an instant photo on top of another
+    return svg(`<g transform="rotate(9 12 34)"><rect x="3" y="14" width="18" height="40" rx="1" fill="#e4e0d8"/><rect x="5" y="16" width="14" height="14" fill="#8aa0b8"/></g>${up(`<rect x="2.5" y="2" width="19" height="27" rx="1" fill="#fbfaf6"/><rect x="2.5" y="2" width="19" height="27" rx="1" fill="${sh}"/><rect x="4.5" y="4" width="15" height="15" fill="#9cc4e4"/><circle cx="15.5" cy="8" r="2" fill="#ffd66b"/><path d="M4.5 19 L9.5 11.5 L13 16 L15 13.5 L19.5 19 Z" fill="#4f7a5a"/>`)}`);
+  }
+  if (tool === 'calc') { // a pocket calculator, the same graphite as the floating one
+    let keys = '';
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) keys += `<rect x="${6 + c * 4.4}" y="${20.5 + r * 5.6}" width="3.4" height="3.8" rx="0.8" fill="${r === 0 && c === 2 ? '#cfd5c4' : r === 0 ? '#5c3a33' : '#4a4e56'}"/>`;
+    return svg(`${tube(3, 2, 18, '#33363c', 3)}<rect x="3" y="2" width="18" height="80" rx="3" fill="none" stroke="#5a5f68" stroke-width="0.8"/><rect x="5" y="5" width="14" height="11" rx="1.2" fill="#cfd5c4"/>${up('<text x="18" y="13.6" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="5.6" fill="#1e2619">3.14</text>')}${keys}`);
   }
   switch (kind) {
     case 'fountain':
@@ -192,11 +215,12 @@ export class Editor {
       if (t.id === 'shapes') tools.append(h('span', { class: 'tool-sep' }));
       tools.append(b);
     }
-    const imgBtn = iconButton('image', 'Insert image', () => menu(imgBtn, [
+    const artButton = (tool, label, onclick) => h('button', { class: 'tool-btn art', title: label, 'aria-label': label, onclick }, h('span', { class: 'tool-art', html: toolArt(tool) }));
+    const imgBtn = artButton('image', 'Insert image', () => menu(imgBtn, [
       { label: 'Insert Image…', icon: 'image', action: () => this.insertImage() },
       { label: 'Handwriting from Photo…', icon: 'photoInk', action: () => handwritingFromPhoto(this) },
     ]));
-    this.calcBtn = iconButton('calc', 'Calculator (K)', () => this.toggleCalculator());
+    this.calcBtn = artButton('calc', 'Calculator (K)', () => this.toggleCalculator());
     this.calcBtn.classList.add('calc-toggle');
     this.calcBtn.dataset.tour = 'calc';
     tools.append(h('span', { class: 'tool-sep' }), imgBtn, this.calcBtn);
@@ -330,7 +354,7 @@ export class Editor {
       b.querySelector('.tool-color').style.background = c ? css({ ...c, a: 1 }) : 'transparent';
       const art = b.querySelector('.tool-art');
       if (art) {
-        const key = id === 'pen' ? `pen:${st.pen.kind}:${css(st.pen.color)}` : id === 'highlighter' ? `hl:${css(st.highlighter.color)}` : id;
+        const key = id === 'pen' ? `pen:${st.pen.kind}:${css(st.pen.color)}` : id === 'highlighter' ? `hl:${css(st.highlighter.color)}` : id === 'shapes' ? `sh:${css(st.shape.strokeColor)}` : id;
         if (art.dataset.key !== key) { art.dataset.key = key; art.innerHTML = toolArt(id, id === 'pen' ? st.pen.kind : null, c ? css({ ...c, a: 1 }) : null); }
       }
     }

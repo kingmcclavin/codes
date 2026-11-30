@@ -424,7 +424,10 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 .pen-bar > .icon-btn { align-self: center; flex: none; color: var(--tool-fg); }
 .pen-bar > .icon-btn:hover { background: color-mix(in srgb, var(--tool-fg) 8%, transparent); }
 .tool-sep { width: 1px; height: 40px; align-self: center; background: var(--tool-line); margin: 0 6px; flex: none; }
-.calc-toggle.on { background: var(--lcd) !important; color: var(--lcd-fg) !important; }
+.calc-toggle:not(.art).on { background: var(--lcd) !important; color: var(--lcd-fg) !important; }
+/* Words and pictures in the art stay the right way up when the bar flips it. */
+.editor[data-dock="top"] .tool-art .upright { transform: scaleY(-1); transform-box: fill-box; transform-origin: center; }
+.tool-btn.art:not([aria-pressed]):not(.on):hover .tool-art { filter: brightness(1.06); }
 
 /* Tool options: a strip beside the pen bar. */
 .options-bar {
