@@ -421,6 +421,8 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 .editor[data-dock="bottom"] .tool-btn.art { align-items: flex-end; }
 .editor[data-dock="bottom"] .tool-art { transform: translateY(24px); }
 .editor[data-dock="bottom"] .tool-btn.art.on .tool-art { transform: translateY(6px); }
+.pen-bar > .icon-btn { align-self: center; flex: none; color: var(--tool-fg); }
+.pen-bar > .icon-btn:hover { background: color-mix(in srgb, var(--tool-fg) 8%, transparent); }
 .tool-sep { width: 1px; height: 40px; align-self: center; background: var(--tool-line); margin: 0 6px; flex: none; }
 .calc-toggle.on { background: var(--lcd) !important; color: var(--lcd-fg) !important; }
 

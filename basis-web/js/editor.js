@@ -213,14 +213,14 @@ export class Editor {
 
     // The pen bar floats over the page; drag its grip to dock it at the top or bottom.
     const grip = h('button', { class: 'bar-grip', 'aria-label': 'Move the pen bar', title: 'Drag to move the pen bar' }, h('span', { class: 'grip-dots', 'aria-hidden': 'true' }));
-    this.penBar = h('div', { class: 'pen-bar' }, grip, tools);
+    this.penBar = h('div', { class: 'pen-bar' }, grip, tools, h('span', { class: 'tool-sep' }), this.undoBtn, this.redoBtn);
     this.setBarDock(storage.get('basis.penBarDock', 'top'), false);
     this.wireBarDrag(grip);
 
     this.chrome = h('div', { class: 'ed-chrome' },
       h('div', { class: 'ed-chip ed-title' }, back, this.titleSwatch,
         h('div', { class: 'doc-name' }, this.titleBtn, this.pageMini), this.tabsBtn),
-      h('div', { class: 'ed-chip ed-actions' }, this.undoBtn, this.redoBtn, pagesBtn, settingsBtn, moreBtn),
+      h('div', { class: 'ed-chip ed-actions' }, pagesBtn, settingsBtn, moreBtn),
       this.penBar, this.optionsBar, zoom, pageInd);
     this.root.append(this.canvasHost, this.chrome);
     this.renderTabs();
