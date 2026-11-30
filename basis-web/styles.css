@@ -501,6 +501,23 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 .grip { width: 28px; height: 5px; border-radius: 3px; background: var(--line-strong); }
 .float-calc-title { flex: 1; font-size: 14px; font-weight: 650; color: var(--muted); }
 .float-calc .calc-pad { padding: 0 10px 10px; }
+/* The floating calculator: graphite with an LCD, in both themes. */
+.float-calc { background: var(--graphite); color: #e6e8eb; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.3); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.float-calc .float-calc-title { color: #aeb3bb; font-size: 13px; }
+.float-calc .grip-dots { color: #6c7179; margin: 0 2px; }
+.float-calc .icon-btn { color: #aeb3bb; }
+.float-calc .icon-btn:hover { background: rgba(255, 255, 255, 0.08); }
+.float-calc .calc-display { background: var(--lcd); color: var(--lcd-fg); border: 0; border-radius: 6px; box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.3); }
+.float-calc .calc-main { font-family: var(--font-mono); font-weight: 500; color: var(--lcd-fg); }
+.float-calc .calc-status { color: rgba(30, 38, 25, 0.7); font-family: var(--font-mono); }
+.float-calc .chip { background: rgba(30, 38, 25, 0.1); color: var(--lcd-fg); border-color: transparent; font-family: var(--font-mono); }
+.float-calc .key { background: #3a3d43; color: #e9eaec; border-radius: 7px; font-family: var(--font-mono); font-weight: 500; }
+.float-calc .key.fn { background: #33363b; color: #c9ccd2; }
+.float-calc .key.op { background: #4a4e55; color: #f1f2f4; }
+.float-calc .key.clear { background: #4b3a32; color: #f2b48c; }
+.float-calc .key.equals { background: var(--lcd); color: var(--lcd-fg); }
+.float-calc .btn { background: transparent; border: 1px solid #50545b; color: #e6e8eb; }
+.float-calc .btn:hover { background: rgba(255, 255, 255, 0.06); }
 
 .pen-settings .form-row { gap: 4px; }
 .stroke-preview { width: 100%; height: 60px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }

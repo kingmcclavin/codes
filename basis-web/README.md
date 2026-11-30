@@ -23,6 +23,7 @@ This folder is a static site with no build step. Import the repository in Vercel
 ## What's included
 
 **Notebooks**
+- The Desk design: a top bar of divider tabs; Home shows Continue (the page you were on), notebooks as covers, folders, a calculator card and pinned formulas. Notebooks open full-screen with a floating pen bar (drag its grip to dock it at the top or bottom) and a floating graphite calculator.
 - Pen (fine pen, ballpoint, fountain, marker, pencil) with pressure and tilt from Apple Pencil or any stylus, plus a highlighter that multiplies over ink
 - Hold still at the end of a stroke to snap it into a line, rectangle, ellipse, triangle, polygon or arrow. The Shapes tool snaps every stroke.
 - Stroke eraser and a vector "pixel" eraser that splits strokes. Optional highlighter-only mode.

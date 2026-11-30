@@ -1115,7 +1115,9 @@ export class Editor {
     this.calcBtn.classList.toggle('on', show);
     if (!show) { this.floatCalc?.remove(); this.floatCalc = null; this.floatPad = null; return; }
     if (this.floatCalc) return;
-    const pos = storage.get('basis.floatingCalcPos', { x: 0.62, y: 0.06 });
+    const pos = storage.get('basis.floatingCalcPos', { x: 0.66, y: 0.24 });
+    // Keep it clear of the pen bar and its options when they're docked at the top.
+    const minTop = () => (this.barDock === 'top' ? this.canvas?.topInset || 0 : 0);
     let collapsed = storage.get('basis.floatingCalcCollapsed', false);
     this.floatPad = calculatorPad({ compact: true, onInsert: (expr) => this.insertCalculation(expr) });
     const collapseBtn = iconButton(collapsed ? 'chevronDown' : 'chevronUp', collapsed ? 'Expand' : 'Collapse', () => {
@@ -1124,14 +1126,14 @@ export class Editor {
       this.floatPad.hidden = collapsed;
       collapseBtn.replaceChildren(icon(collapsed ? 'chevronDown' : 'chevronUp', 18));
     }, { size: 18, cls: 'small' });
-    const handle = h('div', { class: 'float-calc-head' }, h('span', { class: 'grip' }), h('span', { class: 'float-calc-title' }, 'Calculator'), collapseBtn, iconButton('close', 'Hide calculator', () => this.toggleCalculator(false), { size: 18, cls: 'small' }));
+    const handle = h('div', { class: 'float-calc-head' }, h('span', { class: 'grip-dots', 'aria-hidden': 'true' }), h('span', { class: 'float-calc-title' }, 'Calculator'), collapseBtn, iconButton('close', 'Hide calculator', () => this.toggleCalculator(false), { size: 18, cls: 'small' }));
     this.floatPad.hidden = collapsed;
     this.floatCalc = h('div', { class: 'float-calc', role: 'dialog', 'aria-label': 'Calculator' }, handle, this.floatPad);
     this.canvasHost.append(this.floatCalc);
     const place = () => {
       const W = this.canvasHost.clientWidth, H = this.canvasHost.clientHeight, w = this.floatCalc.offsetWidth;
       this.floatCalc.style.left = clamp(pos.x * W, 0, Math.max(0, W - w)) + 'px';
-      this.floatCalc.style.top = clamp(pos.y * H, 0, Math.max(0, H - 60)) + 'px';
+      this.floatCalc.style.top = clamp(pos.y * H, minTop(), Math.max(minTop(), H - 60)) + 'px';
     };
     place();
     let drag = null;
@@ -1143,7 +1145,7 @@ export class Editor {
     handle.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const W = this.canvasHost.clientWidth, H = this.canvasHost.clientHeight;
-      const x = clamp(drag.left + e.clientX - drag.x, 0, W - this.floatCalc.offsetWidth), y = clamp(drag.top + e.clientY - drag.y, 0, H - 60);
+      const x = clamp(drag.left + e.clientX - drag.x, 0, W - this.floatCalc.offsetWidth), y = clamp(drag.top + e.clientY - drag.y, minTop(), Math.max(minTop(), H - 60));
       this.floatCalc.style.left = x + 'px'; this.floatCalc.style.top = y + 'px';
       pos.x = x / W; pos.y = y / H;
     });
