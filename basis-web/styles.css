@@ -424,11 +424,11 @@ kbd { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--s
 .pen-bar > .icon-btn { align-self: center; flex: none; color: var(--tool-fg); }
 .pen-bar > .icon-btn:hover { background: color-mix(in srgb, var(--tool-fg) 8%, transparent); }
 .tool-sep { width: 1px; height: 40px; align-self: center; background: var(--tool-line); margin: 0 6px; flex: none; }
-.calc-toggle:not(.art).on { background: var(--lcd) !important; color: var(--lcd-fg) !important; }
+.calc-toggle.on { background: color-mix(in srgb, var(--tool-fg) 14%, transparent) !important; color: var(--tool-fg) !important; }
 /* Words and pictures in the art stay the right way up when the bar flips it. */
 .editor[data-dock="top"] .tool-art .upright { transform: scaleY(-1); transform-box: fill-box; transform-origin: center; }
 .calc-art { display: block; line-height: 0; }
-.tool-btn.small-art.on { background: color-mix(in srgb, var(--tool-fg) 14%, transparent); }
+.tool-btn.small-art.on { background: color-mix(in srgb, var(--tool-fg) 14%, transparent); color: var(--tool-fg); }
 
 /* Tool options: a strip beside the pen bar. */
 .options-bar {

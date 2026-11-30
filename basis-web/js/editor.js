@@ -33,56 +33,37 @@ let clipboard = null;
 const ART_TOOLS = ['pen', 'highlighter', 'eraser', 'shapes', 'text'];
 const SMALL_ART = ['lasso']; // drawn, but icon-sized like the calculator
 
-/** The pen bar's drawings of the real tools (24×80, tip at the top), shaded to look round. */
-let artId = 0;
+/** The pen bar's line drawings of the real tools (24×80, tip at the top), in the bar's ink. */
 function toolArt(tool, kind, ink) {
-  const id = `ta${++artId}`;
-  // A cylinder's light: bright on the left, shadow on the right.
-  const defs = `<defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset="0.38" stop-color="#fff" stop-opacity="0.08"/><stop offset="0.7" stop-color="#000" stop-opacity="0.06"/><stop offset="1" stop-color="#000" stop-opacity="0.32"/></linearGradient></defs>`;
-  const sh = `url(#${id})`;
-  const svg = (body) => `<svg viewBox="0 0 24 80" width="24" height="80" aria-hidden="true">${defs}${body}</svg>`;
-  const tube = (x, y, w, fill, rx = 3) => `<rect x="${x}" y="${y}" width="${w}" height="${82 - y}" rx="${rx}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${82 - y}" rx="${rx}" fill="${sh}"/>`;
-  const cone = (d, fill) => `<path d="${d}" fill="${fill}"/><path d="${d}" fill="${sh}"/>`;
-  if (tool === 'highlighter') {
-    return svg(`${tube(5, 22, 14, ink, 1.5)}<rect x="5" y="22" width="14" height="60" rx="1.5" fill="#fff" opacity="0.18"/><rect x="5" y="22" width="14" height="5" fill="#000" opacity="0.14"/>${cone('M6.5 22 L8 14.5 H16 L17.5 22 Z', '#dcd8cf')}<path d="M9 14.5 V7.5 L15.5 4 V14.5 Z" fill="${ink}"/><path d="M9 14.5 V7.5 L15.5 4 V14.5 Z" fill="${sh}"/>`);
-  }
-  if (tool === 'eraser') {
-    return svg(`${tube(5, 27, 14, '#41506d')}<rect x="5" y="27" width="14" height="3" fill="#000" opacity="0.18"/>${cone('M5 27 V10 Q5 6 9 6 H15 Q19 6 19 10 V27 Z', '#f2b3c0')}<path d="M5.6 11 Q12 6.5 18.4 9.4" stroke="#fff" stroke-opacity="0.55" stroke-width="1.2" fill="none"/>`);
-  }
+  const svg = (body, w = 24, h = 80) => `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" fill="var(--tool)" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+  const line = (d) => `<path d="${d}" fill="none"/>`;
+  const dot = (cx, cy, r) => ink ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${ink}" stroke-width="0.6"/>` : '';
   // Things that must read the right way up wrap in .upright (the bar flips the art when docked at the top).
   const up = (body) => `<g class="upright">${body}</g>`;
-  if (tool === 'shapes') { // a see-through shape stencil in the shape color
-    const holes = 'M12 6.5 a4.5 4.5 0 1 0 0.01 0 Z M12 17 L16.8 25.5 H7.2 Z M8 30 H16 V38 H8 Z M9.5 42 H14.5 L16 46 L12 49 L8 46 Z';
-    let ticks = ''; for (let y = 53; y < 82; y += 3) ticks += `<path d="M20 ${y} h${(y - 53) % 9 ? -2.5 : -4.5}" stroke="#000" stroke-opacity="0.35" stroke-width="0.6"/>`;
-    return svg(`<path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z ${holes}" fill-rule="evenodd" fill="#fff" fill-opacity="0.55"/><path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z ${holes}" fill-rule="evenodd" fill="${ink}" fill-opacity="0.42" stroke="${ink}" stroke-opacity="0.75" stroke-width="0.7"/><path d="M4 82 V5 Q4 2 7 2 H17 Q20 2 20 5 V82 Z" fill="${sh}"/>${ticks}`);
+  if (tool === 'highlighter') return svg(`<rect x="5" y="22" width="14" height="62" rx="2"/><path d="M6.5 22 L8 14.5 H16 L17.5 22 Z"/><path d="M9 14.5 V8 L15.5 4.5 V14.5 Z"/>${ink ? `<path d="M9.6 13.9 V8.4 L14.9 5.5 V13.9 Z" fill="${ink}" stroke="none"/>` : ''}${line('M5 28 H19')}`);
+  if (tool === 'eraser') return svg(`<rect x="5" y="27" width="14" height="57" rx="2"/><path d="M5 27 V10 Q5 6 9 6 H15 Q19 6 19 10 V27 Z"/>${line('M5 31 H19')}`);
+  if (tool === 'shapes') {
+    let ticks = ''; for (let y = 53; y < 82; y += 3) ticks += `M20 ${y} h${(y - 53) % 9 ? -2.5 : -4.5} `;
+    return svg(`<path d="M4 84 V5 Q4 2 7 2 H17 Q20 2 20 5 V84"/><circle cx="12" cy="11" r="4.5"/><path d="M12 17 L16.8 25.5 H7.2 Z"/><rect x="8" y="30" width="8" height="8"/><path d="M9.5 42 H14.5 L16 46 L12 49 L8 46 Z"/>${line(ticks)}`);
   }
-  if (tool === 'lasso') { // a rope lasso like the usual lasso icon: a wide loop and a curled tail, icon-sized
-    const rope = (d, w) => `<path d="${d}" fill="none" stroke="#a87b45" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#e2bf86" stroke-width="${w * 0.45}" stroke-dasharray="1.3 1.5" stroke-linecap="round"/>`;
-    return `<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">${rope('M9.5 18.5 C2 15 3.5 3.5 16 3.5 C27 3.5 29 13 22 17 C18.5 19 13.5 19.5 10.5 18.5', 2.3)}${rope('M9.6 19.6 C7.6 22.5 11.8 24 9.4 27.2', 2.3)}<rect x="7.4" y="16.6" width="4.6" height="3.8" rx="1.3" transform="rotate(-25 9.7 18.5)" fill="#8d6537"/></svg>`;
-  }
-  if (tool === 'text') { // a wooden letterpress block
-    let grain = ''; for (const x of [8, 11.5, 15.5]) grain += `<path d="M${x} 30 q1 14 -0.5 26 t0.5 26" stroke="#8a6436" stroke-opacity="0.35" stroke-width="0.6" fill="none"/>`;
-    return svg(`${tube(4, 2, 16, '#d8b47f', 2)}${grain}<rect x="5.5" y="4" width="13" height="22" rx="1" fill="#e6c897"/>${up('<path fill-rule="evenodd" fill="#2b2e33" d="M7.4 23.5 L11 6.5 H13 L16.6 23.5 H14.2 L13.4 19.6 H10.6 L9.8 23.5 Z M11 17.4 H13 L12 11.8 Z"/>')}<rect x="4" y="28" width="16" height="1" fill="#000" opacity="0.12"/>`);
-  }
-  if (tool === 'image') { // an instant photo on top of another
-    return svg(`<g transform="rotate(9 12 34)"><rect x="3" y="14" width="18" height="40" rx="1" fill="#e4e0d8"/><rect x="5" y="16" width="14" height="14" fill="#8aa0b8"/></g>${up(`<rect x="2.5" y="2" width="19" height="27" rx="1" fill="#fbfaf6"/><rect x="2.5" y="2" width="19" height="27" rx="1" fill="${sh}"/><rect x="4.5" y="4" width="15" height="15" fill="#9cc4e4"/><circle cx="15.5" cy="8" r="2" fill="#ffd66b"/><path d="M4.5 19 L9.5 11.5 L13 16 L15 13.5 L19.5 19 Z" fill="#4f7a5a"/>`)}`);
-  }
-  if (tool === 'calc') { // a small pocket calculator, icon-sized (not one of the tall tools)
-    let keys = '';
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) keys += `<rect x="${5.6 + c * 4.6}" y="${12.6 + r * 3.7}" width="3.6" height="2.7" rx="0.6" fill="${c === 3 ? (r === 3 ? '#cfd5c4' : '#6a6f78') : '#4a4e56'}"/>`;
-    return `<svg viewBox="0 0 28 30" width="28" height="30" aria-hidden="true">${defs}<rect x="3" y="1" width="22" height="28" rx="3.5" fill="#33363c" stroke="#5a5f68" stroke-width="0.8"/><rect x="3" y="1" width="22" height="28" rx="3.5" fill="${sh}"/><rect x="5.6" y="3.6" width="16.8" height="6.6" rx="1.2" fill="#cfd5c4"/><text x="21.4" y="8.9" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="5.2" fill="#1e2619">3.14</text>${keys}</svg>`;
+  if (tool === 'text') return svg(`<rect x="4" y="2" width="16" height="82" rx="2"/><rect x="6" y="4.5" width="12" height="21" rx="1"/>${up(line('M8.2 22.5 L12 7.5 L15.8 22.5 M9.6 17.6 H14.4'))}${line('M4 28.5 H20')}`);
+  if (tool === 'image') return svg(`<g transform="rotate(9 12 34)"><rect x="3" y="14" width="18" height="40" rx="1"/></g>${up(`<rect x="2.5" y="2" width="19" height="27" rx="1"/><rect x="4.8" y="4.3" width="14.4" height="14.4"/><circle cx="15.4" cy="8" r="1.6"/>${line('M5 18.4 L9.5 12 L13 16.2 L15 13.8 L19 18.4')}`)}`);
+  if (tool === 'lasso') return svg(line('M9.5 18.5 C2 15 3.5 3.5 16 3.5 C27 3.5 29 13 22 17 C18.5 19 13.5 19.5 10.5 18.5 M9.6 19.6 C7.6 22.5 11.8 24 9.4 27.2') + '<rect x="7.4" y="16.6" width="4.6" height="3.8" rx="1.3" transform="rotate(-25 9.7 18.5)"/>', 30, 30).replace('stroke-width="1.3"', 'stroke-width="1.6"');
+  if (tool === 'calc') {
+    let keys = ''; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) keys += `<rect x="${5.8 + c * 4.6}" y="${12.8 + r * 3.7}" width="3.2" height="2.3" rx="0.5" stroke="none" fill="currentColor"/>`;
+    return svg(`<rect x="3" y="1" width="22" height="28" rx="3.5"/><rect x="5.6" y="3.6" width="16.8" height="6.4" rx="1"/>${keys}`, 28, 30).replace('stroke-width="1.3"', 'stroke-width="1.5"');
   }
   switch (kind) {
     case 'fountain':
-      return svg(`${tube(6, 25, 12, '#25314a')}<rect x="6" y="25" width="12" height="3" fill="#c9a35a"/><rect x="6" y="35" width="12" height="3" fill="${ink}"/>${cone('M7 25 L9 15.5 H15 L17 25 Z', '#1a1f2b')}${cone('M9 15.5 L12 1.5 L15 15.5 Z', '#d6b26a')}<path d="M12 4.5 V12" stroke="#6b5426" stroke-width="0.7"/><circle cx="12" cy="12" r="0.9" fill="#6b5426"/>`);
+      return svg(`<rect x="6" y="25" width="12" height="59" rx="2"/><path d="M7 25 L9 15.5 H15 L17 25 Z"/><path d="M9 15.5 L12 2 L15 15.5 Z"/>${line('M12 5.5 V12 M6 29 H18 M6 35 H18')}${dot(12, 38.5, 1.6)}`);
     case 'marker':
-      return svg(`${tube(5, 22, 14, '#ebe8e2', 3.5)}<rect x="5" y="22" width="14" height="6" fill="${ink}"/>${cone('M6 22 L8 14 H16 L18 22 Z', '#cfcbc3')}<path d="M9 14 L10 5.5 L15 8 V14 Z" fill="${ink}"/><path d="M9 14 L10 5.5 L15 8 V14 Z" fill="${sh}"/>`);
+      return svg(`<rect x="5" y="22" width="14" height="62" rx="2.5"/><path d="M6 22 L8 14 H16 L18 22 Z"/><path d="M9 14 L10 5.5 L15 8 V14 Z"/>${ink ? `<path d="M9.7 13.4 L10.5 6.6 L14.4 8.5 V13.4 Z" fill="${ink}" stroke="none"/>` : ''}${line('M5 28 H19')}`);
     case 'pencil':
-      return svg(`${tube(7, 18, 10, '#f0c445', 1)}<rect x="10.4" y="18" width="3.2" height="64" fill="#000" opacity="0.06"/>${cone('M7 18 L12 3 L17 18 Z', '#e8cda2')}<path d="M10.2 8.4 L12 3 L13.8 8.4 Z" fill="${ink}"/>`);
+      return svg(`<rect x="7" y="18" width="10" height="66" rx="0.5"/><path d="M7 18 L12 3 L17 18 Z"/>${line('M10.3 18 V84 M13.7 18 V84')}${ink ? `<path d="M10.3 8.1 L12 3 L13.7 8.1 Z" fill="${ink}" stroke="none"/>` : ''}`);
     case 'fineliner':
-      return svg(`${tube(7, 20, 10, '#33363c', 2.5)}<rect x="7" y="20" width="10" height="5" fill="${ink}"/>${cone('M7 20 L10 11 H14 L17 20 Z', '#4b4f57')}<rect x="11.3" y="2.5" width="1.4" height="8.5" fill="#a9adb4"/>`);
+      return svg(`<rect x="7" y="20" width="10" height="64" rx="2"/><path d="M7 20 L10 11 H14 L17 20 Z"/>${line('M12 3 V11 M7 25 H17')}${dot(12, 3, 1.3)}`);
     default: // ballpoint
-      return svg(`${tube(6, 21, 12, '#f2f0eb')}<rect x="6" y="21" width="12" height="4" fill="${ink}"/>${cone('M6 21 L10.4 7.5 H13.6 L18 21 Z', '#c4c7cd')}<rect x="11" y="3.4" width="2" height="4.4" fill="#8a8e95"/><circle cx="12" cy="3.4" r="1.15" fill="${ink}"/>`);
+      return svg(`<rect x="6" y="21" width="12" height="63" rx="2"/><path d="M6 21 L10.4 7.5 H13.6 L18 21 Z"/>${line('M12 7.5 V4.2 M6 25 H18')}${dot(12, 3.4, 1.5)}`);
   }
 }
 
