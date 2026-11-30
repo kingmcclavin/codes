@@ -14,6 +14,7 @@ class CalcStore extends EventTarget {
     this.variables = storage.get('basis.variables', []);
     this.history = storage.get('basis.history', []);
     this.angleMode = storage.get('basis.angleMode', 'degrees');
+    this.pinned = storage.get('basis.pinnedFormulas', []);
     this.ans = null;
     this.draft = '';
   }
@@ -29,6 +30,15 @@ class CalcStore extends EventTarget {
     for (const f of this.userFormulas) if (!out.includes(f.category)) out.push(f.category);
     if (!out.includes('Custom')) out.push('Custom');
     return out;
+  }
+
+  /** Formulas pinned to the home screen. */
+  get pinnedFormulas() { return this.pinned.map((id) => this.formula(id)).filter(Boolean); }
+  isPinned(id) { return this.pinned.includes(id); }
+  togglePin(id) {
+    this.pinned = this.isPinned(id) ? this.pinned.filter((x) => x !== id) : [...this.pinned, id];
+    storage.set('basis.pinnedFormulas', this.pinned);
+    this.changed();
   }
 
   setAngleMode(m) { this.angleMode = m; storage.set('basis.angleMode', m); this.changed(); }

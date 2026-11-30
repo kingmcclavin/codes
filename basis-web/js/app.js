@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { toast, closePopovers } from './ui.js';
 import { store } from './store.js';
 import { Editor } from './editor.js';
-import { sidebar, libraryScreen, searchScreen, settingsScreen, newNotebookSheet, importGoodNotesFiles, importDroppedFiles } from './library.js';
+import { deskHeader, libraryScreen, searchScreen, settingsScreen, newNotebookSheet, importGoodNotesFiles, importDroppedFiles } from './library.js';
 import { initTutorial, shouldShowWelcome, shouldShowEditorTour, resetTutorial, welcomeTour, editorTour } from './tour.js';
 import { feature } from './features.js';
 import { aiScreen } from './aiscreen.js';
@@ -34,12 +34,10 @@ class App {
     let signedIn = null;
     try { if (await finishGoogleSignIn()) signedIn = 'Connected to Google Drive. Syncing your notebooks…'; } catch (e) { signedIn = e.message; }
     this.tabs.ids = this.tabs.list();
-    this.nav = sidebar(this);
-    this.scrim = h('div', { class: 'scrim', onclick: () => this.root.classList.remove('nav-open') });
-    this.menuBtn = h('button', { class: 'icon-btn nav-toggle', 'aria-label': 'Show library', onclick: () => this.root.classList.toggle('nav-open') }, icon('sidebar'));
-    this.content = h('main', { class: 'content', id: 'main' });
+    this.nav = deskHeader(this);
+    this.content = h('main', { class: 'content desk-sheet', id: 'main' });
     this.editorLayer = h('div', { class: 'editor-layer', hidden: true });
-    this.root.replaceChildren(this.nav, this.scrim, h('div', { class: 'content-wrap' }, h('div', { class: 'mobile-bar' }, this.menuBtn, h('span', { class: 'wordmark mobile-title', role: 'img', 'aria-label': 'Basis' })), this.content), this.editorLayer);
+    this.root.replaceChildren(this.nav, this.content, this.editorLayer);
     if (!store.persistent) toast('This browser blocks storage here, so notebooks won’t be kept after you leave. Use Settings → Back Up.');
     this.renderScreen();
     if (signedIn) toast(signedIn);

@@ -1,4 +1,4 @@
-// Library: folder tree sidebar, notebook list, new-notebook sheet,
+// Library: the top bar, home screen and folders, new-notebook sheet,
 // customize / move / rename, search and settings.
 
 import { h, relativeTime, plural, hexToRgba, rgbaToHex, storage } from './util.js';
@@ -13,6 +13,7 @@ import { importNotability } from './notability.js';
 import { exportBasis, importBasis, isBasisArchive } from './basisfile.js';
 import { safeFileName } from './editor.js';
 import { calc } from './calc/store.js';
+import { formatNumber, prettyMath } from './calc/engine.js';
 import { VERSION } from './version.js';
 import { searchable } from './recognize.js';
 import { cloudSyncGroup } from './syncsettings.js';
@@ -33,119 +34,106 @@ export function folderTile(color, iconText, size = 36) {
     h('span', { class: 'folder-tab' }), h('span', { class: 'folder-body' }, size >= 20 ? libraryIcon(iconText, Math.round(size * (size < 30 ? 0.5 : 0.42))) : null));
 }
 
-// ---------- Sidebar ----------
+// ---------- Header: divider tabs ----------
 
-export function sidebar(app) {
-  const nav = h('nav', { class: 'sidebar', 'aria-label': 'Library' });
+const TAB_ROUTES = { library: 'notes', folder: 'notes', search: 'notes', calculator: 'calculator', formulas: 'formulas', units: 'units', graphs: 'more', history: 'more', ai: 'more' };
+const MORE_LABEL = { graphs: 'Graphs', history: 'History', ai: 'AI' };
+
+/** The top bar: wordmark, divider tabs for each section, search, New notebook and Settings. */
+export function deskHeader(app) {
+  const bar = h('header', { class: 'desk-header' });
+  const search = h('input', { class: 'desk-search-input', type: 'search', id: 'desk-search', placeholder: 'Search notes, formulas, units', 'aria-label': 'Search' });
+  search.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    app.go({ name: 'search', q: search.value });
+  });
+  const here = () => (app.route.name === 'folder' ? app.route.folderId ?? null : null);
+  const newBtn = h('button', { class: 'btn primary new-btn', 'data-tour': 'new', onclick: () => newNotebookSheet(app, here()) }, icon('plus', 17), h('span', { class: 'new-label' }, 'New notebook'));
+  const addMore = h('button', { class: 'btn primary new-more', 'aria-label': 'More ways to add', 'aria-haspopup': 'menu' }, icon('chevronDown', 16));
+  addMore.addEventListener('click', () => menu(addMore, [
+    { label: 'New Notebook', icon: 'docPlus', hint: 'N', action: () => newNotebookSheet(app, here()) },
+    { label: 'New Folder', icon: 'folderPlus', action: () => newFolderAt(app, here()) },
+    { label: 'Import PDF…', icon: 'import', action: () => importPDFNotebook(app, here()) },
+    { label: 'Import GoodNotes or Notability File…', icon: 'import', action: () => importGoodNotesFiles(app, here()) },
+    { label: 'Import Basis Notebook (.basis)…', icon: 'import', action: () => importBasisFiles(app, here()) },
+  ], { align: 'end' }));
+  const settingsBtn = h('button', { class: 'icon-btn settings-btn', 'aria-label': 'Settings', title: 'Settings', onclick: () => app.go({ name: 'settings' }) }, icon('settings'));
+  const tabs = h('nav', { class: 'desk-tabs', 'aria-label': 'Sections' });
   const render = () => {
-    const sel = app.route;
-    const item = (route, iconName, label, badge) => {
-      const on = sel.name === route.name && (route.folderId ?? null) === (sel.folderId ?? null);
-      const b = h('button', { class: `side-item ${on ? 'on' : ''}`, 'aria-current': on ? 'page' : null, onclick: () => app.go(route) },
-        icon(iconName, 19), h('span', { class: 'side-label' }, label), badge != null ? h('span', { class: 'side-badge' }, String(badge)) : null);
-      return b;
-    };
-    const folderRows = [];
-    const expanded = storage.get('basis.expandedFolders', {});
-    const addFolders = (parentId, depth) => {
-      for (const f of store.subfolders(parentId)) {
-        const kids = store.subfolders(f.id);
-        const on = sel.name === 'folder' && sel.folderId === f.id;
-        const open = expanded[f.id] ?? true;
-        const row = h('div', { class: `side-item folder-row ${on ? 'on' : ''}`, style: { paddingLeft: 10 + depth * 16 + 'px' } },
-          kids.length ? h('button', { class: `disclosure ${open ? 'open' : ''}`, 'aria-label': open ? 'Collapse' : 'Expand', onclick: (e) => { e.stopPropagation(); expanded[f.id] = !open; storage.set('basis.expandedFolders', expanded); render(); } }, icon('chevronRight', 14)) : h('span', { class: 'disclosure-spacer' }),
-          h('button', { class: 'folder-link', onclick: () => app.go({ name: 'folder', folderId: f.id }) }, folderTile(f.color, f.icon, 20), h('span', { class: 'side-label' }, f.name), h('span', { class: 'side-badge' }, String(store.documentsIn(f.id).length))));
-        dropTarget(row, f.id);
-        folderRows.push(row);
-        if (kids.length && open) addFolders(f.id, depth + 1);
-      }
-    };
-    addFolders(null, 0);
-    // Calculator Toolbox: a collapsible section (closed by default), or hidden in Settings.
-    const toolbox = () => {
-      if (app.prefs.toolbox === false) return [];
-      const inside = ['formulas', 'units', 'graphs', 'history'].includes(sel.name);
-      const open = inside || storage.get('basis.toolboxOpen', false);
-      const head = h('button', { class: `side-head side-toggle ${open ? 'open' : ''}`, 'aria-expanded': String(open), onclick: () => { storage.set('basis.toolboxOpen', !open); render(); } },
-        h('span', {}, 'Toolbox'), icon('chevronRight', 14));
-      return [head, open ? h('div', { class: 'side-group' },
-        item({ name: 'formulas' }, 'function', 'Formulas'),
-        item({ name: 'units' }, 'convert', 'Unit Converter'),
-        item({ name: 'graphs' }, 'graph', 'Graphs'),
-        item({ name: 'history' }, 'history', 'History')) : null];
-    };
-    const all = item({ name: 'library', folderId: null }, 'tray', 'All Notes', store.documentsIn(null).length);
-    dropTarget(all, null);
-    nav.replaceChildren(
-      h('div', { class: 'brand' }, h('img', { src: 'icons/favicon.png', alt: '', width: 28, height: 28 }), h('span', { class: 'wordmark', role: 'img', 'aria-label': 'Basis' })),
-      h('div', { class: 'side-group' }, item({ name: 'search' }, 'search', 'Search'), item({ name: 'calculator' }, 'calc', 'Calculator')),
-      ...toolbox(),
-      h('div', { class: 'side-head' }, 'Notes'),
-      h('div', { class: 'side-group' }, all),
-      h('div', { class: 'side-head' }, 'Folders'),
-      h('div', { class: 'side-group' }, ...folderRows,
-        h('button', { class: 'side-item add', onclick: async () => {
-          const name = await askText({ title: 'New Folder', label: 'Name', value: '', placeholder: 'Folder name', confirm: 'Create' });
-          if (name == null) return;
-          const f = await store.createFolder(name, app.route.name === 'folder' ? app.route.folderId : null);
-          app.go({ name: 'folder', folderId: f.id });
-        } }, icon('plus', 19), h('span', { class: 'side-label' }, 'New Folder'))),
-      app.tabs.list().length ? h('div', { class: 'side-head' }, 'Open') : null,
-      app.tabs.list().length ? h('div', { class: 'side-group' }, ...app.tabs.list().map((id) => {
-        const s = store.summary(id);
-        return h('button', { class: 'side-item', onclick: () => app.openDocument(id) }, docTile(s?.color, s?.icon, 14), h('span', { class: 'side-label' }, s?.title || 'Untitled'));
-      })) : null,
-      h('div', { class: 'side-foot' },
-        feature('ai') ? (() => { const b = item({ name: 'ai' }, 'sparkle', 'AI'); b.dataset.tour = 'ai'; return b; })() : null,
-        item({ name: 'settings' }, 'settings', 'Settings')),
-    );
+    const cur = TAB_ROUTES[app.route.name] || null;
+    const tab = (id, label, route, extra = {}) => h('button', { class: `desk-tab tab-${id} ${cur === id ? 'on' : ''}`, 'aria-current': cur === id ? 'page' : null, onclick: () => app.go(route), ...extra }, label);
+    const toolbox = app.prefs.toolbox !== false;
+    const moreItems = [
+      toolbox ? { label: 'Graphs', icon: 'graph', action: () => app.go({ name: 'graphs' }) } : null,
+      toolbox ? { label: 'History', icon: 'history', action: () => app.go({ name: 'history' }) } : null,
+      feature('ai') ? { label: 'AI', icon: 'sparkle', action: () => app.go({ name: 'ai' }) } : null,
+    ].filter(Boolean);
+    const moreBtn = moreItems.length ? h('button', { class: `desk-tab tab-more ${cur === 'more' ? 'on' : ''}`, 'aria-haspopup': 'menu' }, cur === 'more' ? MORE_LABEL[app.route.name] : 'More', icon('chevronDown', 14)) : null;
+    if (feature('ai') && moreBtn) moreBtn.dataset.tour = 'ai';
+    moreBtn?.addEventListener('click', () => menu(moreBtn, moreItems));
+    tabs.replaceChildren(
+      tab('notes', 'Notebooks', { name: 'library' }),
+      tab('calculator', 'Calculator', { name: 'calculator' }),
+      toolbox ? tab('formulas', 'Formulas', { name: 'formulas' }) : null,
+      toolbox ? tab('units', 'Units', { name: 'units' }) : null,
+      moreBtn);
+    settingsBtn.classList.toggle('on', app.route.name === 'settings');
+    if (app.route.name !== 'search') search.value = '';
   };
-  function dropTarget(el, folderId) {
-    el.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/basis-item')) { e.preventDefault(); el.classList.add('drop'); } });
-    el.addEventListener('dragleave', () => el.classList.remove('drop'));
-    el.addEventListener('drop', async (e) => {
-      el.classList.remove('drop');
-      const payload = e.dataTransfer.getData('text/basis-item');
-      if (!payload) return;
-      e.preventDefault();
-      const [kind, id] = payload.split(':');
-      if (kind === 'doc') await store.moveDocument(id, folderId);
-      else if (kind === 'folder' && id !== folderId) await store.moveFolder(id, folderId);
-    });
-  }
-  store.addEventListener('change', render);
-  nav.render = render;
+  bar.append(
+    h('button', { class: 'desk-brand', 'aria-label': 'Basis, home', onclick: () => app.go({ name: 'library' }) }, h('span', { class: 'wordmark', role: 'img', 'aria-label': 'Basis' })),
+    tabs,
+    h('label', { class: 'desk-search' }, icon('search', 17), search),
+    h('div', { class: 'new-split' }, newBtn, addMore), settingsBtn);
+  bar.render = render;
   render();
-  return nav;
+  return bar;
 }
 
-// ---------- Library list ----------
+async function newFolderAt(app, parentId) {
+  const name = await askText({ title: 'New Folder', label: 'Name', placeholder: 'Folder name', confirm: 'Create' });
+  if (name == null) return;
+  const f = await store.createFolder(name, parentId);
+  app.go({ name: 'folder', folderId: f.id });
+}
+
+// ---------- Covers ----------
+
+const COVERS = ['#2d4466', '#3d5a48', '#6e2f2c', '#33363b', '#b59b74', '#4a3f6b', '#2f5f66'];
+const coverColor = (d) => d.color || COVERS[[...(d.id || '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % COVERS.length];
+const shortTime = (t) => {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.round(s / 60)}m`;
+  if (s < 86400) return `${Math.round(s / 3600)}h`;
+  if (s < 86400 * 6) return new Date(t).toLocaleDateString(undefined, { weekday: 'short' });
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
+
+/** A notebook as a clothbound cover with its label; ⋯ for its actions. */
+function coverTile(app, d, onMenu) {
+  const color = coverColor(d);
+  const light = isLightHex(color);
+  const more = iconButton('more', `${d.title || 'Untitled'} actions`, (e) => { e.stopPropagation(); onMenu(more, d); }, { cls: 'small cover-more', size: 18 });
+  const el = h('div', { class: 'cover-item', draggable: 'true' },
+    h('button', { class: `cover ${light ? 'light' : ''}`, style: { '--cover': color }, onclick: () => app.openDocument(d.id), 'aria-label': `Open ${d.title || 'Untitled'}` },
+      d.icon ? h('span', { class: 'cover-icon' }, libraryIcon(d.icon, 16)) : null,
+      h('span', { class: 'cover-label' }, d.title || 'Untitled')),
+    h('span', { class: 'cover-meta mono' }, `${d.pageCount} pp · ${shortTime(d.modifiedAt)}`),
+    more);
+  el.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/basis-item', `doc:${d.id}`));
+  return el;
+}
+function isLightHex(hex) { try { const c = hexToRgba(hex); return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b > 0.6; } catch { return false; } }
+
+// ---------- Library (home and folders) ----------
 
 export function libraryScreen(app, folderId) {
-  let query = '';
-  const listHost = h('div', { class: 'library-list' });
-  const search = h('input', { class: 'field search', type: 'search', id: 'lib-search', placeholder: 'Search all notebooks', 'aria-label': 'Search all notebooks' });
-  search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); render(); });
-  const newBtn = h('button', { class: 'btn primary', 'aria-haspopup': 'menu', 'data-tour': 'new' }, icon('plus', 18), 'New');
-  newBtn.addEventListener('click', () => menu(newBtn, [
-    { label: 'New Notebook', icon: 'docPlus', hint: 'N', action: () => newNotebookSheet(app, folderId) },
-    { label: 'New Folder', icon: 'folderPlus', action: () => newFolder() },
-    { label: 'Import PDF…', icon: 'import', action: () => importPDFNotebook(app, folderId) },
-    { label: 'Import GoodNotes or Notability File…', icon: 'import', action: () => importGoodNotesFiles(app, folderId) },
-    { label: 'Import Basis Notebook (.basis)…', icon: 'import', action: () => importBasisFiles(app, folderId) },
-  ], { align: 'end' }));
   const folder = store.folder(folderId);
-  const up = folder ? h('button', { class: 'btn ghost', onclick: () => app.go(folder.parentId ? { name: 'folder', folderId: folder.parentId } : { name: 'library' }) }, icon('back', 18), store.folder(folder.parentId)?.name || 'All Notes') : null;
-  const folderMore = folder ? iconButton('more', 'Folder actions', (e) => folderMenu(e.currentTarget, folder)) : null;
-  const title = h('h1', {}, folder ? folder.name : 'All Notes');
-  const root = h('section', { class: 'screen library' },
-    h('header', { class: 'screen-header' }, h('div', { class: 'title-block' }, up, title), h('div', { class: 'header-actions' }, folderMore, newBtn)),
-    search, listHost);
-
-  async function newFolder() {
-    const name = await askText({ title: 'New Folder', label: 'Name', placeholder: 'Folder name', confirm: 'Create' });
-    if (name != null) await store.createFolder(name, folderId);
-  }
+  const home = !folder;
+  const left = h('div', { class: 'home-main' });
+  const aside = home ? h('aside', { class: 'home-aside' }) : null;
+  const root = h('section', { class: `screen library desk-library ${home ? 'home' : ''}` }, h('div', { class: 'home-grid' }, left, aside));
 
   function folderMenu(anchor, f) {
     menu(anchor, [
@@ -181,66 +169,132 @@ export function libraryScreen(app, folderId) {
     ], { align: 'end' });
   }
 
-  const location = (fid) => ['All Notes', ...store.pathTo(fid).map((f) => f.name)].join(' › ');
+  function dropOn(el, targetId) {
+    el.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/basis-item')) { e.preventDefault(); el.classList.add('drop'); } });
+    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('drop', async (e) => {
+      el.classList.remove('drop');
+      const [kind, id] = (e.dataTransfer.getData('text/basis-item') || '').split(':');
+      if (!kind) return;
+      e.preventDefault();
+      if (kind === 'doc') await store.moveDocument(id, targetId); else if (kind === 'folder' && id !== targetId) await store.moveFolder(id, targetId);
+    });
+  }
+
+  // "Continue": the last notebook you wrote in, with a picture of that page.
+  let continueEl = null;
+  function renderContinue() {
+    const recent = store.allDocuments().slice().sort((a, b) => b.modifiedAt - a.modifiedAt)[0];
+    if (!recent) return null;
+    const thumb = h('div', { class: 'continue-thumb' });
+    const el = h('div', { class: 'continue' },
+      h('button', { class: 'continue-page', onclick: () => app.openDocument(recent.id), 'aria-label': `Continue ${recent.title}` }, thumb),
+      h('div', { class: 'continue-text' },
+        h('span', { class: 'eyebrow' }, 'Continue'),
+        h('h1', {}, recent.title || 'Untitled'),
+        h('span', { class: 'mono muted small continue-meta' }, `${plural(recent.pageCount, 'page')} · ${relativeTime(recent.modifiedAt)}`),
+        h('button', { class: 'btn outline', onclick: () => app.openDocument(recent.id) }, 'Open', icon('arrowRight', 16))));
+    (async () => {
+      const doc = await store.loadDocument(recent.id);
+      if (!doc) return;
+      const i = Math.min(doc.pages.length - 1, Math.max(0, doc.view?.pageIndex ?? 0));
+      const page = doc.pages[i];
+      el.querySelector('.continue-meta').textContent = `Page ${i + 1} of ${doc.pages.length} · ${relativeTime(recent.modifiedAt)}`;
+      try {
+        const { preloadAssets } = await import('./render.js');
+        await preloadAssets([page]);
+        const c = renderPageCanvas(page, (300 / page.w) * Math.min(2, window.devicePixelRatio || 1), 1.5e6);
+        c.className = 'continue-canvas';
+        thumb.replaceChildren(c);
+      } catch { /* the picture is optional */ }
+    })();
+    return el;
+  }
 
   function render() {
-    const folders = query ? store.folders.filter((f) => f.name.toLowerCase().includes(query)) : store.subfolders(folderId);
-    const docs = query ? store.allDocuments().filter((d) => d.title.toLowerCase().includes(query)) : store.documentsIn(folderId);
-    if (!folders.length && !docs.length) {
-      listHost.replaceChildren(query ? h('div', { class: 'empty-state' }, h('p', {}, `No notebooks match “${search.value}”.`)) : h('div', { class: 'empty-state' },
-        icon(folderId ? 'folder' : 'pen', 44),
-        h('h2', {}, folderId ? 'This folder is empty' : 'No notebooks yet'),
+    const f = store.folder(folderId);
+    const docs = store.documentsIn(folderId).slice().sort((a, b) => b.modifiedAt - a.modifiedAt);
+    const folders = store.subfolders(folderId);
+    const parts = [];
+    if (home) { continueEl = renderContinue(); if (continueEl) parts.push(continueEl); }
+    else {
+      const up = h('button', { class: 'btn ghost small up-btn', onclick: () => app.go(f.parentId ? { name: 'folder', folderId: f.parentId } : { name: 'library' }) }, icon('back', 16), store.folder(f.parentId)?.name || 'Notebooks');
+      parts.push(h('header', { class: 'screen-header folder-head' },
+        h('div', { class: 'title-block' }, up, h('h1', {}, f.name)),
+        iconButton('more', 'Folder actions', (e) => folderMenu(e.currentTarget, f))));
+    }
+    if (!docs.length && !folders.length) {
+      parts.push(h('div', { class: 'empty-state' },
+        icon(home ? 'pen' : 'folder', 40),
+        h('h2', {}, home ? 'No notebooks yet' : 'This folder is empty'),
         h('p', { class: 'muted' }, 'Create a notebook to start writing, or import a PDF to annotate.'),
         h('div', { class: 'row-actions center' },
           h('button', { class: 'btn primary', onclick: () => newNotebookSheet(app, folderId) }, icon('docPlus', 18), 'New Notebook'),
-          h('button', { class: 'btn', onclick: newFolder }, icon('folderPlus', 18), 'New Folder'))));
-      return;
-    }
-    const parts = [];
-    if (folders.length) {
-      parts.push(h('h2', { class: 'list-title' }, 'Folders'));
-      parts.push(h('div', { class: 'rows' }, ...folders.map((f) => {
-        const count = store.itemCount(f.id);
-        const more = iconButton('more', `${f.name} actions`, (e) => { e.stopPropagation(); folderMenu(more, f); }, { cls: 'small' });
-        const row = h('div', { class: 'row', draggable: 'true' },
-          h('button', { class: 'row-main', onclick: () => app.go({ name: 'folder', folderId: f.id }) },
-            folderTile(f.color, f.icon, 38),
-            h('span', { class: 'row-text' }, h('span', { class: 'row-title' }, f.name), h('span', { class: 'row-sub' }, query ? location(f.parentId) : plural(count, 'item')))),
-          more, icon('chevronRight', 16, 'row-chevron'));
-        row.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/basis-item', `folder:${f.id}`));
-        row.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/basis-item')) { e.preventDefault(); row.classList.add('drop'); } });
-        row.addEventListener('dragleave', () => row.classList.remove('drop'));
-        row.addEventListener('drop', async (e) => {
-          row.classList.remove('drop');
-          const [kind, id] = (e.dataTransfer.getData('text/basis-item') || '').split(':');
-          e.preventDefault();
-          if (kind === 'doc') await store.moveDocument(id, f.id); else if (kind === 'folder' && id !== f.id) await store.moveFolder(id, f.id);
-        });
-        return row;
-      })));
+          h('button', { class: 'btn', onclick: () => newFolderAt(app, folderId) }, icon('folderPlus', 18), 'New Folder'))));
     }
     if (docs.length) {
-      parts.push(h('h2', { class: 'list-title' }, 'Notebooks'));
-      parts.push(h('div', { class: 'rows' }, ...docs.map((d) => {
-        const more = iconButton('more', `${d.title} actions`, (e) => { e.stopPropagation(); docMenu(more, d); }, { cls: 'small' });
-        const row = h('div', { class: 'row', draggable: 'true' },
-          h('button', { class: 'row-main', onclick: () => app.openDocument(d.id) },
-            docTile(d.color, d.icon, 32),
-            h('span', { class: 'row-text' }, h('span', { class: 'row-title' }, d.title || 'Untitled'),
-              h('span', { class: 'row-sub' }, query ? location(d.folderId) : `${plural(d.pageCount, 'page')} · ${describeSize(d.pageSize)}`))),
-          h('span', { class: 'row-date' }, relativeTime(d.modifiedAt)), more);
-        row.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/basis-item', `doc:${d.id}`));
-        return row;
-      })));
+      parts.push(h('div', { class: 'shelf-head' }, h('h2', {}, home ? 'Notebooks' : 'In this folder'), h('span', { class: 'mono muted small' }, plural(docs.length, 'notebook'))));
+      parts.push(h('div', { class: 'shelf' }, ...docs.map((d) => coverTile(app, d, docMenu))));
     }
-    listHost.replaceChildren(...parts);
+    if (folders.length || (home && docs.length)) {
+      const rows = folders.map((sub) => {
+        const more = iconButton('more', `${sub.name} actions`, (e) => { e.stopPropagation(); folderMenu(more, sub); }, { cls: 'small' });
+        const row = h('div', { class: 'folder-line', draggable: 'true' },
+          h('button', { class: 'folder-open', onclick: () => app.go({ name: 'folder', folderId: sub.id }) },
+            folderTile(sub.color || '#b59b74', sub.icon, 22), h('span', { class: 'folder-name' }, sub.name), h('span', { class: 'mono muted small' }, String(store.itemCount(sub.id)))),
+          more);
+        row.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/basis-item', `folder:${sub.id}`));
+        dropOn(row, sub.id);
+        return row;
+      });
+      parts.push(h('div', { class: 'folders-block' },
+        h('h2', {}, 'Folders'),
+        ...rows,
+        h('button', { class: 'folder-line add', onclick: () => newFolderAt(app, folderId) }, icon('folderPlus', 18), h('span', {}, 'New folder'))));
+    }
+    left.replaceChildren(...parts);
+    if (aside) aside.replaceChildren(calcCard(app), pinnedCard(app));
   }
 
-  const onChange = () => { title.textContent = store.folder(folderId)?.name || 'All Notes'; render(); };
+  const onChange = () => render();
   store.addEventListener('change', onChange);
-  root.cleanup = () => store.removeEventListener('change', onChange);
+  const onCalc = () => { if (aside) aside.replaceChildren(calcCard(app), pinnedCard(app)); };
+  if (home) calc.addEventListener('change', onCalc);
+  root.cleanup = () => { store.removeEventListener('change', onChange); calc.removeEventListener('change', onCalc); };
   render();
   return root;
+}
+
+/** The home screen's calculator: an LCD with the last few results and a line to type into. */
+function calcCard(app) {
+  const lines = calc.history.slice(0, 4).reverse();
+  const lcd = h('div', { class: 'lcd' }, ...(lines.length ? lines.map((r, i) => h('div', { class: `lcd-line ${i === lines.length - 1 ? 'last' : ''}` },
+    h('span', { class: 'lcd-expr' }, r.expression ? prettyMath(r.expression) : r.title),
+    h('span', { class: 'lcd-val' }, r.results?.[0] ? formatNumber(r.results[0].value) : ''))) : [h('div', { class: 'lcd-line' }, h('span', { class: 'lcd-expr' }, 'Ready'), h('span', { class: 'lcd-val' }, '0'))]));
+  const input = h('input', { class: 'calc-line-input', id: 'home-calc', placeholder: 'Type a calculation', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Calculation' });
+  const err = h('div', { class: 'calc-line-error', role: 'status' });
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !input.value.trim()) return;
+    try { calc.evaluate(input.value); input.value = ''; err.textContent = ''; } catch (x) { err.textContent = x.message || 'That doesn’t calculate.'; }
+  });
+  return h('section', { class: 'calc-card', 'aria-label': 'Calculator' },
+    h('div', { class: 'calc-card-head' }, h('button', { class: 'calc-card-title', onclick: () => app.go({ name: 'calculator' }) }, 'Calculator'),
+      h('button', { class: 'calc-card-mode mono', title: 'Switch degrees and radians', onclick: () => calc.setAngleMode(calc.angleMode === 'degrees' ? 'radians' : 'degrees') }, calc.angleMode === 'degrees' ? 'DEG' : 'RAD')),
+    lcd,
+    h('label', { class: 'calc-line' }, input, h('span', { class: 'mono', 'aria-hidden': 'true' }, '=')),
+    err);
+}
+
+/** Formulas pinned from the Formulas tab. */
+function pinnedCard(app) {
+  const pins = calc.pinnedFormulas;
+  const open = (f) => { storage.set('basis.selectedFormula', f.id); app.go({ name: 'formulas' }); };
+  return h('section', { class: 'pinned', 'aria-label': 'Pinned formulas' },
+    h('h2', {}, 'Pinned formulas'),
+    ...(pins.length ? pins.map((f) => h('button', { class: 'pin-card', onclick: () => open(f) },
+      h('span', { class: 'pin-name' }, f.name),
+      h('span', { class: 'pin-expr mono' }, (f.expression || '').split('\n')[0])))
+      : [h('p', { class: 'muted small' }, 'Pin formulas you use a lot from the ', h('button', { class: 'link-btn', onclick: () => app.go({ name: 'formulas' }) }, 'Formulas'), ' tab, and they’ll wait here.')]));
 }
 
 // ---------- New notebook ----------
@@ -451,6 +505,7 @@ export function searchScreen(app) {
   const input = h('input', { class: 'field search big', type: 'search', id: 'global-search', placeholder: 'Search notebooks, typed text, sections, formulas', 'aria-label': 'Search' });
   const results = h('div', { class: 'search-results' });
   const root = h('section', { class: 'screen search-screen' }, h('header', { class: 'screen-header' }, h('h1', {}, 'Search')), input, results);
+  if (app.route?.q) input.value = app.route.q;
   const snippet = (text, q) => {
     const i = text.toLowerCase().indexOf(q);
     if (i < 0) return null;
@@ -542,8 +597,8 @@ export function settingsScreen(app) {
       h('h2', { class: 'list-title' }, 'Appearance'),
       h('div', { class: 'form-row' }, h('span', { class: 'form-label' }, 'Accent color'), accent, h('button', { class: 'btn ghost small', onclick: () => { app.setPrefs({ accent: null }); accent.setValue(null); } }, 'Use default')),
       h('div', { class: 'form-row' }, h('span', { class: 'form-label' }, 'Theme'), theme),
-      toggle('pref-toolbox', 'Show Calculator Toolbox in the sidebar', prefs.toolbox !== false, (on) => { app.setPrefs({ toolbox: on }); app.nav.render(); }),
-      h('p', { class: 'muted small' }, 'Formulas, Unit Converter, Graphs and History. The Calculator itself always stays in the sidebar.')),
+      toggle('pref-toolbox', 'Show the Formulas, Units, Graphs and History tabs', prefs.toolbox !== false, (on) => { app.setPrefs({ toolbox: on }); app.nav.render(); }),
+      h('p', { class: 'muted small' }, 'The Calculator tab always stays.')),
     feature('sync') ? cloudSyncGroup(app) : null,
     h('div', { class: 'settings-group' },
       h('h2', { class: 'list-title' }, 'Your data'),

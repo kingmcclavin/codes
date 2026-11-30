@@ -292,7 +292,11 @@ export function formulasScreen({ insertIntoNote } = {}) {
       !f.isBuiltIn ? { label: 'Edit…', icon: 'pencilLine', action: () => formulaEditor(f, false) } : null,
       !f.isBuiltIn ? { label: 'Delete', icon: 'trash', danger: true, action: async () => { if (await confirmDialog({ title: `Delete “${f.name}”?`, message: 'This formula will be removed. History entries stay.' })) { calc.deleteFormula(f.id); selected = null; } } } : null,
     ], { align: 'end' }));
-    actions.append(more);
+    const pin = h('button', { class: `btn small ${calc.isPinned(f.id) ? '' : 'ghost'}`, 'aria-pressed': String(calc.isPinned(f.id)), onclick: () => {
+      calc.togglePin(f.id);
+      toast(calc.isPinned(f.id) ? 'Pinned to Home' : 'Unpinned');
+    } }, icon('bookmark', 16), calc.isPinned(f.id) ? 'Pinned' : 'Pin to Home');
+    actions.append(pin, more);
     const run = () => {
       const values = {};
       for (const n of inputs) {
