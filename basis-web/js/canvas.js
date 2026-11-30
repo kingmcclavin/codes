@@ -134,7 +134,7 @@ export class CanvasView {
     // never past its edges; at "fit" or smaller the page stays centered.
     if (this.maxW * z <= this.w + 1) this.view.x = -vw / 2;
     else this.view.x = clamp(this.view.x, -halfW, halfW - vw);
-    const minY = -Math.max(margin, 24 / z);
+    const minY = -Math.max(margin, (24 + (this.topInset || 0)) / z);
     const maxY = Math.max(minY, this.totalH + Math.max(margin, vh * 0.35) - vh);
     this.view.y = clamp(this.view.y, minY, maxY);
     this.maxY = maxY;
@@ -220,7 +220,7 @@ export class CanvasView {
     const cur = this.currentPageIndex ?? 0;
     this.view.zoom = z;
     this.view.x = -this.w / 2 / z;
-    this.view.y = (this.tops[cur] ?? 0) - 16 / z;
+    this.view.y = (this.tops[cur] ?? 0) - (16 + (this.topInset || 0)) / z;
     this.clampView();
     if (notify) this.viewChanged();
   }
@@ -238,7 +238,7 @@ export class CanvasView {
 
   scrollToPage(i, notify = true) {
     i = clamp(i, 0, this.doc.pages.length - 1);
-    this.view.y = this.tops[i] - 16 / this.view.zoom;
+    this.view.y = this.tops[i] - (16 + (this.topInset || 0)) / this.view.zoom;
     this.clampView();
     if (notify) this.viewChanged();
   }

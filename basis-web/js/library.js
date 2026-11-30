@@ -529,37 +529,6 @@ function developerGroup() {
 }
 
 
-// Looks: the colors in each card are that look's light version.
-const LOOKS = [
-  { id: 'classic', name: 'Classic', note: 'Cool graphite and blue. The original.', c: { bg: '#eef0f4', side: '#f1f3f7', fg: '#15171c', accent: '#2f6bff', card: '#fbfbfd', font: '"Instrument Sans", system-ui, sans-serif' } },
-  { id: 'paper', name: 'Paper', note: 'Warm cream and terracotta, serif titles.', c: { bg: '#f3efe6', side: '#f1ebdf', fg: '#2b251e', accent: '#c0542c', card: '#fcf9f2', font: '"Fraunces", Georgia, serif' } },
-  { id: 'midnight', name: 'Midnight', note: 'Crisp black and white with violet.', c: { bg: '#09090b', side: '#16161a', fg: '#f7f7fa', accent: '#9b85ff', card: '#111114', font: '"Space Grotesk", system-ui, sans-serif' } },
-  { id: 'blueprint', name: 'Blueprint', note: 'Engineering blue, grid, monospace.', c: { bg: '#e9eff7', side: '#e6eef7', fg: '#0e2136', accent: '#1a5fd0', card: '#f7fafd', font: '"IBM Plex Mono", monospace' } },
-];
-
-function lookPicker(app, onPick) {
-  const wrap = h('div', { class: 'look-picker', role: 'radiogroup', 'aria-label': 'Look' });
-  const render = () => {
-    const cur = app.prefs.look || 'classic';
-    wrap.replaceChildren(...LOOKS.map((l) => {
-      const c = l.c;
-      return h('button', { class: `look-card ${cur === l.id ? 'on' : ''}`, role: 'radio', 'aria-checked': String(cur === l.id), onclick: () => {
-        // A look brings its own accent color.
-        app.setPrefs({ look: l.id, accent: null });
-        onPick?.();
-        render();
-      } },
-      h('span', { class: 'look-swatch', style: { background: c.bg } },
-        h('span', { class: 'side', style: { background: c.side } }, h('i', { style: { background: c.accent } }), h('i', { style: { background: c.fg } }), h('i', { style: { background: c.fg } })),
-        h('span', { class: 'main' }, h('b', { style: { color: c.fg, fontFamily: c.font } }, 'Notes'), h('i', { style: { background: c.card, border: `1px solid ${c.accent}33` } }))),
-      h('span', { class: 'look-name' }, l.name),
-      h('span', { class: 'look-note' }, l.note));
-    }));
-  };
-  render();
-  return wrap;
-}
-
 export function settingsScreen(app) {
   const prefs = app.prefs;
   const accent = swatches(LIBRARY_COLORS.map((c) => hexToRgba(c)), prefs.accent ? hexToRgba(prefs.accent) : null, (c) => app.setPrefs({ accent: rgbaToHex(c) }));
@@ -571,8 +540,7 @@ export function settingsScreen(app) {
     h('header', { class: 'screen-header' }, h('h1', {}, 'Settings')),
     h('div', { class: 'settings-group' },
       h('h2', { class: 'list-title' }, 'Appearance'),
-      h('div', { class: 'form-row' }, h('span', { class: 'form-label' }, 'Look'), lookPicker(app, () => accent.setValue(null))),
-      h('div', { class: 'form-row' }, h('span', { class: 'form-label' }, 'Accent color'), accent, h('button', { class: 'btn ghost small', onclick: () => { app.setPrefs({ accent: null }); accent.setValue(hexToRgba(LOOKS.find((l) => l.id === (app.prefs.look || 'classic')).c.accent)); } }, 'Use the look’s color')),
+      h('div', { class: 'form-row' }, h('span', { class: 'form-label' }, 'Accent color'), accent, h('button', { class: 'btn ghost small', onclick: () => { app.setPrefs({ accent: null }); accent.setValue(null); } }, 'Use default')),
       h('div', { class: 'form-row' }, h('span', { class: 'form-label' }, 'Theme'), theme),
       toggle('pref-toolbox', 'Show Calculator Toolbox in the sidebar', prefs.toolbox !== false, (on) => { app.setPrefs({ toolbox: on }); app.nav.render(); }),
       h('p', { class: 'muted small' }, 'Formulas, Unit Converter, Graphs and History. The Calculator itself always stays in the sidebar.')),

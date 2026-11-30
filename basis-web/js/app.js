@@ -12,14 +12,6 @@ import { aiScreen } from './aiscreen.js';
 import { finishGoogleSignIn, startAutoSync } from './sync.js';
 import { calculatorScreen, formulasScreen, unitConverterScreen, historyScreen, graphScreen } from './calculator.js';
 
-// Title fonts for the looks are loaded only when that look is chosen.
-const LOOK_FONTS = { paper: 'Fraunces:opsz,wght@9..144,500;9..144,600', midnight: 'Space+Grotesk:wght@500;600;700' };
-function loadLookFont(look) {
-  const family = LOOK_FONTS[look];
-  if (!family || document.getElementById(`font-${look}`)) return;
-  document.head.append(h('link', { id: `font-${look}`, rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${family}&display=swap` }));
-}
-
 class App {
   constructor(root) {
     this.root = root;
@@ -105,9 +97,6 @@ class App {
 
   applyPrefs() {
     const de = document.documentElement;
-    const look = this.prefs.look && this.prefs.look !== 'classic' ? this.prefs.look : null;
-    if (look) de.setAttribute('data-look', look); else de.removeAttribute('data-look');
-    loadLookFont(look);
     if (this.prefs.theme === 'light' || this.prefs.theme === 'dark') de.setAttribute('data-theme', this.prefs.theme);
     else de.removeAttribute('data-theme');
     if (this.prefs.accent) {

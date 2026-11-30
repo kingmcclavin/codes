@@ -30,6 +30,23 @@ const TOOL_ICONS = { pen: 'pen', highlighter: 'highlighter', eraser: 'eraser', s
 // Clipboard shared across notebooks (and kept for this browser session).
 let clipboard = null;
 
+const ART_TOOLS = ['pen', 'highlighter', 'eraser'];
+
+/** The pen bar's drawings of the real tools (24×80, tip at the top). */
+function toolArt(tool, kind, ink) {
+  const svg = (body) => `<svg viewBox="0 0 24 80" width="24" height="80" aria-hidden="true">${body}</svg>`;
+  if (tool === 'highlighter') return svg(`<path d="M8 5 L16 9 V17 H8 Z" fill="${ink}" opacity="0.9"/><rect x="6" y="17" width="12" height="68" rx="3" fill="${ink}"/><rect x="6" y="17" width="12" height="68" rx="3" fill="#000" opacity="0.08"/>`);
+  if (tool === 'eraser') return svg('<rect x="6" y="10" width="12" height="75" rx="2.5" fill="#ece8df" stroke="#c9c3b6"/><rect x="6" y="30" width="12" height="55" fill="#8a929e"/>');
+  const band = `<rect x="7" y="30" width="10" height="5" fill="${ink}"/>`;
+  switch (kind) {
+    case 'fountain': return svg(`<path d="M12 2 L16 15 H8 Z" fill="#b89a62"/><path d="M12 4 V12" stroke="#5b4a2a" stroke-width="0.8"/><rect x="7" y="15" width="10" height="70" rx="2.5" fill="#4a6189"/><rect x="7" y="15" width="10" height="4" fill="#b89a62"/>${band}`);
+    case 'marker': return svg(`<path d="M8 6 H16 L17 16 H7 Z" fill="${ink}"/><rect x="6" y="16" width="12" height="69" rx="3" fill="#5b616b"/><rect x="6" y="16" width="12" height="7" fill="${ink}"/>`);
+    case 'pencil': return svg(`<path d="M12 3 L15.5 14 H8.5 Z" fill="#dcc29d"/><path d="M12 3 L13.2 6.8 H10.8 Z" fill="${ink}"/><rect x="8.5" y="14" width="7" height="71" fill="#8a909a"/>`);
+    case 'fineliner': return svg(`<path d="M11 2 H13 V8 H11 Z" fill="#555a62"/><path d="M9 8 H15 L16 15 H8 Z" fill="#33363b"/><rect x="8" y="15" width="8" height="70" rx="2" fill="#33363b"/>${band.replace('x="7"', 'x="8"').replace('width="10"', 'width="8"')}`);
+    default: return svg(`<path d="M12 4 L14.5 13 H9.5 Z" fill="#555a62"/><rect x="8" y="13" width="8" height="72" rx="2.5" fill="#fbfaf7" stroke="#c9c3b6"/><rect x="8" y="13" width="8" height="8" fill="${ink}"/>`);
+  }
+}
+
 export class Editor {
   constructor(doc, { onClose, tabs }) {
     this.doc = doc;
@@ -45,6 +62,8 @@ export class Editor {
     this.root = h('div', { class: 'editor' });
     this.buildChrome();
     this.canvas = new CanvasView(this, this.canvasHost);
+    this.insetObserver = new ResizeObserver(() => this.updateInsets());
+    for (const el of [this.root, this.penBar, this.optionsBar]) this.insetObserver.observe(el);
     this.guardTouches();
     this.renderOptions();
     this.refreshUndo();
@@ -71,7 +90,7 @@ export class Editor {
   guardTouches() {
     const root = this.root;
     const CONTROL = 'button, input, select, textarea, a, label, [contenteditable], [role="slider"]';
-    const SCROLLS = '.tabstrip, .options-bar, .tool-group';
+    const SCROLLS = '.tabstrip, .options-bar, .tool-group, .pen-bar';
     let held = null;
     root.addEventListener('touchstart', (e) => {
       if (e.target === this.canvas.overlay || e.target.closest?.('.float-calc')) return; // they handle their own
@@ -102,6 +121,7 @@ export class Editor {
     window.removeEventListener('keydown', this.onKey);
     document.removeEventListener('visibilitychange', this.onHide);
     calc.removeEventListener('change', this.onCalc);
+    this.insetObserver?.disconnect();
     this.canvas.destroy();
     this.root.remove();
   }
@@ -141,12 +161,18 @@ export class Editor {
   buildChrome() {
     const back = h('button', { class: 'icon-btn', title: 'Back to library', 'aria-label': 'Back to library', onclick: () => this.onClose() }, icon('back'));
     this.titleBtn = h('button', { class: 'doc-title', title: 'Rename', onclick: () => this.rename() }, this.doc.title || 'Untitled');
+    this.titleSwatch = h('span', { class: 'doc-swatch', 'aria-hidden': 'true' });
+    this.pageMini = h('span', { class: 'doc-page mono' });
     this.toolButtons = {};
     const tools = h('div', { class: 'tool-group', role: 'toolbar', 'aria-label': 'Tools', 'data-tour': 'tools' });
     for (const t of TOOLS) {
-      const b = h('button', { class: 'tool-btn', title: `${t.name} (${t.key})`, 'aria-label': t.name, 'aria-pressed': 'false' }, icon(TOOL_ICONS[t.id]), h('span', { class: 'tool-color' }));
+      // Pen, highlighter and eraser are drawn as the real thing, in their colors.
+      const art = ART_TOOLS.includes(t.id);
+      const b = h('button', { class: `tool-btn ${art ? 'art' : ''}`, title: `${t.name} (${t.key})`, 'aria-label': t.name, 'aria-pressed': 'false' },
+        art ? h('span', { class: 'tool-art' }) : icon(TOOL_ICONS[t.id]), h('span', { class: 'tool-color' }));
       b.addEventListener('click', () => this.selectTool(t.id));
       this.toolButtons[t.id] = b;
+      if (t.id === 'shapes') tools.append(h('span', { class: 'tool-sep' }));
       tools.append(b);
     }
     const imgBtn = iconButton('image', 'Insert image', () => menu(imgBtn, [
@@ -154,6 +180,7 @@ export class Editor {
       { label: 'Handwriting from Photo…', icon: 'photoInk', action: () => handwritingFromPhoto(this) },
     ]));
     this.calcBtn = iconButton('calc', 'Calculator (K)', () => this.toggleCalculator());
+    this.calcBtn.classList.add('calc-toggle');
     this.calcBtn.dataset.tour = 'calc';
     tools.append(h('span', { class: 'tool-sep' }), imgBtn, this.calcBtn);
 
@@ -182,20 +209,74 @@ export class Editor {
     this.prevBtn = iconButton('chevronUp', 'Previous page', () => this.canvas.scrollToPage(this.canvas.currentPageIndex - 1), { size: 18 });
     this.nextBtn = iconButton('chevronDown', 'Next page', () => this.canvas.scrollToPage(this.canvas.currentPageIndex + 1), { size: 18 });
     const pageInd = h('div', { class: 'float-pill page-pill', 'data-tour': 'pages' }, this.prevBtn, this.pageLabel, this.nextBtn, iconButton('plus', 'Add page', () => this.addPage(), { size: 18 }));
-    this.canvasHost.append(zoom, pageInd);
 
-    this.root.append(
-      this.tabstrip,
-      h('header', { class: 'editor-toolbar' },
-        h('div', { class: 'tb-left' }, back, this.titleBtn),
-        tools,
-        h('div', { class: 'tb-right' }, this.undoBtn, this.redoBtn, pagesBtn, settingsBtn, moreBtn)),
-      this.optionsBar,
-      this.canvasHost,
-    );
+    // The pen bar floats over the page; drag its grip to dock it at the top or bottom.
+    const grip = h('button', { class: 'bar-grip', 'aria-label': 'Move the pen bar', title: 'Drag to move the pen bar' }, h('span', { class: 'grip-dots', 'aria-hidden': 'true' }));
+    this.penBar = h('div', { class: 'pen-bar' }, grip, tools);
+    this.setBarDock(storage.get('basis.penBarDock', 'top'), false);
+    this.wireBarDrag(grip);
+
+    this.chrome = h('div', { class: 'ed-chrome' },
+      h('div', { class: 'ed-chip ed-title' }, back, this.titleSwatch,
+        h('div', { class: 'doc-name' }, this.titleBtn, this.pageMini)),
+      h('div', { class: 'ed-chip ed-actions' }, this.undoBtn, this.redoBtn, pagesBtn, settingsBtn, moreBtn),
+      this.tabstrip, this.penBar, this.optionsBar, zoom, pageInd);
+    this.root.append(this.canvasHost, this.chrome);
     this.renderTabs();
     this.renderToolbarState();
     if (storage.get('basis.floatingCalc', false)) setTimeout(() => this.toggleCalculator(true), 0);
+  }
+
+  /** Docks the pen bar at the top or bottom of the screen (remembered). */
+  setBarDock(dock, save = true) {
+    this.barDock = dock === 'bottom' ? 'bottom' : 'top';
+    this.root.dataset.dock = this.barDock;
+    if (save) storage.set('basis.penBarDock', this.barDock);
+    this.updateInsets?.();
+  }
+
+  wireBarDrag(grip) {
+    let drag = null;
+    grip.addEventListener('pointerdown', (e) => {
+      grip.setPointerCapture?.(e.pointerId);
+      drag = { y: e.clientY, moved: false };
+      this.root.classList.add('moving-bar');
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (Math.abs(e.clientY - drag.y) > 8) drag.moved = true;
+      if (!drag.moved) return;
+      const r = this.root.getBoundingClientRect();
+      const dock = e.clientY - r.top < r.height / 2 ? 'top' : 'bottom';
+      if (dock !== this.barDock) this.setBarDock(dock, false);
+    });
+    const end = () => {
+      if (!drag) return;
+      // A tap on the grip (no drag) flips the bar to the other edge.
+      if (!drag.moved) this.setBarDock(this.barDock === 'top' ? 'bottom' : 'top');
+      else storage.set('basis.penBarDock', this.barDock);
+      drag = null;
+      this.root.classList.remove('moving-bar');
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+  }
+
+  /** Keeps the first page clear of the floating bars. */
+  updateInsets() {
+    if (!this.canvas || !this.chrome) return;
+    const top = this.root.getBoundingClientRect().top;
+    let bottom = 0;
+    const els = [this.chrome.querySelector('.ed-title'), this.chrome.querySelector('.ed-actions')];
+    if (this.barDock === 'top') els.push(this.penBar, this.optionsBar);
+    for (const el of els) if (el && !el.hidden && el.offsetParent) bottom = Math.max(bottom, el.getBoundingClientRect().bottom - top);
+    const inset = Math.round(bottom + 8);
+    if (inset === this.canvas.topInset) return;
+    this.canvas.topInset = inset;
+    // Showing the top of the first page: keep it just below the bars.
+    if (this.canvas.view.y < 0) this.canvas.view.y = -(16 + inset) / this.canvas.view.zoom;
+    this.canvas.clampView();
+    this.canvas.requestRender();
   }
 
   renderTabs() {
@@ -219,7 +300,13 @@ export class Editor {
       b.setAttribute('aria-pressed', String(on));
       const c = id === 'pen' ? st.pen.color : id === 'highlighter' ? st.highlighter.color : id === 'shapes' ? st.shape.strokeColor : null;
       b.querySelector('.tool-color').style.background = c ? css({ ...c, a: 1 }) : 'transparent';
+      const art = b.querySelector('.tool-art');
+      if (art) {
+        const key = id === 'pen' ? `pen:${st.pen.kind}:${css(st.pen.color)}` : id === 'highlighter' ? `hl:${css(st.highlighter.color)}` : id;
+        if (art.dataset.key !== key) { art.dataset.key = key; art.innerHTML = toolArt(id, id === 'pen' ? st.pen.kind : null, c ? css({ ...c, a: 1 }) : null); }
+      }
     }
+    this.titleSwatch.style.background = this.doc.color || 'var(--accent)';
     this.canvasHost.dataset.tool = st.tool;
   }
 
@@ -239,6 +326,7 @@ export class Editor {
     const i = this.canvas.currentPageIndex, n = this.doc.pages.length;
     const section = this.sectionAt(i);
     this.pageLabel.replaceChildren(section ? h('span', { class: 'section-name' }, section.title) : null, h('span', { class: 'mono' }, `${i + 1} / ${n}`));
+    this.pageMini.textContent = `p. ${i + 1} / ${n}`;
     this.prevBtn.disabled = i <= 0;
     this.nextBtn.disabled = i >= n - 1;
   }
@@ -644,7 +732,7 @@ export class Editor {
     const page = this.blankPageLike(after);
     this.history.perform('Add Page', (pages) => [...pages.slice(0, after + 1), page, ...pages.slice(after + 1)]);
     this.afterHistory();
-    if (animate) this.canvas.animateView({ y: this.canvas.tops[after + 1] - 16 / this.canvas.view.zoom });
+    if (animate) this.canvas.animateView({ y: this.canvas.tops[after + 1] - (16 + (this.canvas.topInset || 0)) / this.canvas.view.zoom });
     else this.canvas.scrollToPage(after + 1);
   }
 
