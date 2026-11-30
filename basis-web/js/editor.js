@@ -32,18 +32,33 @@ let clipboard = null;
 
 const ART_TOOLS = ['pen', 'highlighter', 'eraser'];
 
-/** The pen bar's drawings of the real tools (24×80, tip at the top). */
+/** The pen bar's drawings of the real tools (24×80, tip at the top), shaded to look round. */
+let artId = 0;
 function toolArt(tool, kind, ink) {
-  const svg = (body) => `<svg viewBox="0 0 24 80" width="24" height="80" aria-hidden="true">${body}</svg>`;
-  if (tool === 'highlighter') return svg(`<path d="M8 5 L16 9 V17 H8 Z" fill="${ink}" opacity="0.9"/><rect x="6" y="17" width="12" height="68" rx="3" fill="${ink}"/><rect x="6" y="17" width="12" height="68" rx="3" fill="#000" opacity="0.08"/>`);
-  if (tool === 'eraser') return svg('<rect x="6" y="10" width="12" height="75" rx="2.5" fill="#ece8df" stroke="#c9c3b6"/><rect x="6" y="30" width="12" height="55" fill="#8a929e"/>');
-  const band = `<rect x="7" y="30" width="10" height="5" fill="${ink}"/>`;
+  const id = `ta${++artId}`;
+  // A cylinder's light: bright on the left, shadow on the right.
+  const defs = `<defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset="0.38" stop-color="#fff" stop-opacity="0.08"/><stop offset="0.7" stop-color="#000" stop-opacity="0.06"/><stop offset="1" stop-color="#000" stop-opacity="0.32"/></linearGradient></defs>`;
+  const sh = `url(#${id})`;
+  const svg = (body) => `<svg viewBox="0 0 24 80" width="24" height="80" aria-hidden="true">${defs}${body}</svg>`;
+  const tube = (x, y, w, fill, rx = 3) => `<rect x="${x}" y="${y}" width="${w}" height="${82 - y}" rx="${rx}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="${82 - y}" rx="${rx}" fill="${sh}"/>`;
+  const cone = (d, fill) => `<path d="${d}" fill="${fill}"/><path d="${d}" fill="${sh}"/>`;
+  if (tool === 'highlighter') {
+    return svg(`${tube(5, 22, 14, ink, 1.5)}<rect x="5" y="22" width="14" height="60" rx="1.5" fill="#fff" opacity="0.18"/><rect x="5" y="22" width="14" height="5" fill="#000" opacity="0.14"/>${cone('M6.5 22 L8 14.5 H16 L17.5 22 Z', '#dcd8cf')}<path d="M9 14.5 V7.5 L15.5 4 V14.5 Z" fill="${ink}"/><path d="M9 14.5 V7.5 L15.5 4 V14.5 Z" fill="${sh}"/>`);
+  }
+  if (tool === 'eraser') {
+    return svg(`${tube(5, 27, 14, '#41506d')}<rect x="5" y="27" width="14" height="3" fill="#000" opacity="0.18"/>${cone('M5 27 V10 Q5 6 9 6 H15 Q19 6 19 10 V27 Z', '#f2b3c0')}<path d="M5.6 11 Q12 6.5 18.4 9.4" stroke="#fff" stroke-opacity="0.55" stroke-width="1.2" fill="none"/>`);
+  }
   switch (kind) {
-    case 'fountain': return svg(`<path d="M12 2 L16 15 H8 Z" fill="#b89a62"/><path d="M12 4 V12" stroke="#5b4a2a" stroke-width="0.8"/><rect x="7" y="15" width="10" height="70" rx="2.5" fill="#4a6189"/><rect x="7" y="15" width="10" height="4" fill="#b89a62"/>${band}`);
-    case 'marker': return svg(`<path d="M8 6 H16 L17 16 H7 Z" fill="${ink}"/><rect x="6" y="16" width="12" height="69" rx="3" fill="#5b616b"/><rect x="6" y="16" width="12" height="7" fill="${ink}"/>`);
-    case 'pencil': return svg(`<path d="M12 3 L15.5 14 H8.5 Z" fill="#dcc29d"/><path d="M12 3 L13.2 6.8 H10.8 Z" fill="${ink}"/><rect x="8.5" y="14" width="7" height="71" fill="#8a909a"/>`);
-    case 'fineliner': return svg(`<path d="M11 2 H13 V8 H11 Z" fill="#555a62"/><path d="M9 8 H15 L16 15 H8 Z" fill="#33363b"/><rect x="8" y="15" width="8" height="70" rx="2" fill="#33363b"/>${band.replace('x="7"', 'x="8"').replace('width="10"', 'width="8"')}`);
-    default: return svg(`<path d="M12 4 L14.5 13 H9.5 Z" fill="#555a62"/><rect x="8" y="13" width="8" height="72" rx="2.5" fill="#fbfaf7" stroke="#c9c3b6"/><rect x="8" y="13" width="8" height="8" fill="${ink}"/>`);
+    case 'fountain':
+      return svg(`${tube(6, 25, 12, '#25314a')}<rect x="6" y="25" width="12" height="3" fill="#c9a35a"/><rect x="6" y="35" width="12" height="3" fill="${ink}"/>${cone('M7 25 L9 15.5 H15 L17 25 Z', '#1a1f2b')}${cone('M9 15.5 L12 1.5 L15 15.5 Z', '#d6b26a')}<path d="M12 4.5 V12" stroke="#6b5426" stroke-width="0.7"/><circle cx="12" cy="12" r="0.9" fill="#6b5426"/>`);
+    case 'marker':
+      return svg(`${tube(5, 22, 14, '#ebe8e2', 3.5)}<rect x="5" y="22" width="14" height="6" fill="${ink}"/>${cone('M6 22 L8 14 H16 L18 22 Z', '#cfcbc3')}<path d="M9 14 L10 5.5 L15 8 V14 Z" fill="${ink}"/><path d="M9 14 L10 5.5 L15 8 V14 Z" fill="${sh}"/>`);
+    case 'pencil':
+      return svg(`${tube(7, 18, 10, '#f0c445', 1)}<rect x="10.4" y="18" width="3.2" height="64" fill="#000" opacity="0.06"/>${cone('M7 18 L12 3 L17 18 Z', '#e8cda2')}<path d="M10.2 8.4 L12 3 L13.8 8.4 Z" fill="${ink}"/>`);
+    case 'fineliner':
+      return svg(`${tube(7, 20, 10, '#33363c', 2.5)}<rect x="7" y="20" width="10" height="5" fill="${ink}"/>${cone('M7 20 L10 11 H14 L17 20 Z', '#4b4f57')}<rect x="11.3" y="2.5" width="1.4" height="8.5" fill="#a9adb4"/>`);
+    default: // ballpoint
+      return svg(`${tube(6, 21, 12, '#f2f0eb')}<rect x="6" y="21" width="12" height="4" fill="${ink}"/>${cone('M6 21 L10.4 7.5 H13.6 L18 21 Z', '#c4c7cd')}<rect x="11" y="3.4" width="2" height="4.4" fill="#8a8e95"/><circle cx="12" cy="3.4" r="1.15" fill="${ink}"/>`);
   }
 }
 
